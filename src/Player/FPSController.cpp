@@ -251,6 +251,11 @@ void FPSController::setProfile(int maxHealth, float moveSpeedMultiplier, int arm
     _armor = _maxArmor;
 }
 
+void FPSController::buyArmor() {
+    _maxArmor = std::max(_maxArmor, 100);
+    _armor = _maxArmor;
+}
+
 void FPSController::addRecoil(float pitchDeg, float yawDeg) {
     _recoilPitch += pitchDeg;
     _recoilYaw += yawDeg;

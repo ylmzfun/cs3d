@@ -108,6 +108,28 @@ struct OperatorInfo {
     glm::vec3 accent;
 };
 
+struct DifficultyInfo {
+    const char* name;
+    const char* tagline;
+    int enemyCount;
+    float damageScale;
+    float reactionScale;
+    float healthScale;
+};
+
+struct OutfitInfo {
+    const char* name;
+    const char* tagline;
+    glm::vec3 accent;
+};
+
+struct PeripheralInfo {
+    const char* name;
+    const char* tagline;
+    float sensitivity;
+    int crosshair;
+};
+
 struct SceneInfo {
     const char* name;
     const char* tagline;
@@ -138,16 +160,30 @@ public:
 
     bool isInMenu() const { return _inMenu; }
     int getMenuFocus() const { return _menuFocus; }
+    int getMenuTab() const { return _menuTab; }
     int getMenuHover() const { return _menuHover; }
     int getSelectedLoadoutIndex() const { return _loadoutIndex; }
     int getSelectedOperatorIndex() const { return _operatorIndex; }
     int getSelectedSceneIndex() const { return _sceneIndex; }
+    int getSelectedDifficultyIndex() const { return _difficultyIndex; }
+    int getSelectedOutfitIndex() const { return _outfitIndex; }
+    int getSelectedPeripheralIndex() const { return _peripheralIndex; }
     int getLoadoutCount() const;
     int getOperatorCount() const;
     int getSceneCount() const;
+    int getDifficultyCount() const;
+    int getOutfitCount() const;
+    int getPeripheralCount() const;
     const LoadoutInfo& getLoadoutInfo(int index) const;
     const OperatorInfo& getOperatorInfo(int index) const;
     const SceneInfo& getSceneInfo(int index) const;
+    const DifficultyInfo& getDifficultyInfo(int index) const;
+    const OutfitInfo& getOutfitInfo(int index) const;
+    const PeripheralInfo& getPeripheralInfo(int index) const;
+    glm::vec3 getAccentColor() const;
+    float getDifficultyDamageScale() const;
+    float getDifficultyReactionScale() const;
+    float getDifficultyHealthScale() const;
 
     App* getApp() const { return _app; }
     const std::vector<WallData>& getWalls() const { return _walls; }
@@ -172,6 +208,9 @@ public:
     float getFlashAlpha() const { return _flashAlpha; }
     float getSmokeScreenAlpha() const;
     bool smokeBlocksSight(const glm::vec3& from, const glm::vec3& to) const;
+    int getMoney() const { return _money; }
+    bool isBuyMenuOpen() const { return _buyMenuOpen; }
+    bool isInBuyZone() const;
     bool isBombPlanted() const { return _bombPlanted; }
     glm::vec3 getBombPosition() const { return _bombPos; }
     float getBombTimeLeft() const { return _bombTimer; }
@@ -196,7 +235,7 @@ public:
     bool isScoreboardOpen() const { return _scoreboardOpen; }
     int getRound() const { return _round; }
     int getEnemiesAlive() const;
-    int getEnemyTotal() const { return static_cast<int>(_enemySpawns.size()); }
+    int getEnemyTotal() const;
     RoundState getRoundState() const { return _roundState; }
     float getRoundTimer() const { return _roundTimer; }
     float getTimeLeft() const { return _roundTimeLeft; }
@@ -231,6 +270,9 @@ private:
     void applyMatchSetup();
     void resetActors();
     void returnToMenu();
+    void updateBuyMenuInput();
+    bool buyItem(int item);
+    void awardRound(bool won);
     void updateSystemInput();
     void updateEffects(float delta);
     void updateGrenades(float delta);
@@ -268,18 +310,29 @@ private:
 
     bool _inMenu = true;
     int _menuFocus = 0;
+    int _menuTab = 0;
     int _menuHover = -1;
     int _loadoutIndex = 0;
     int _operatorIndex = 0;
     int _sceneIndex = 0;
+    int _difficultyIndex = 1;
+    int _outfitIndex = 0;
+    int _peripheralIndex = 1;
     bool _menuInputPrimed = false;
     bool _menuUpWasDown = false;
     bool _menuDownWasDown = false;
     bool _menuLeftWasDown = false;
     bool _menuRightWasDown = false;
     bool _menuEnterWasDown = false;
+    bool _menuTabWasDown = false;
     bool _menuEscWasDown = false;
     bool _menuMouseWasDown = false;
+
+    int _money = 1000;
+    bool _buyMenuOpen = false;
+    bool _buyKeyWasDown = false;
+    bool _buyChoiceDown[8] = {false, false, false, false, false, false, false, false};
+    bool _roundRewardGranted = false;
 
     std::vector<BulletDecal> _decals;
     std::vector<BloodParticle> _particles;
@@ -312,7 +365,7 @@ private:
     RoundState _roundState = RoundState::Playing;
     float _roundTimer = 0.0f;
     float _roundTimeLeft = 0.0f;
-    const float _roundTimeLimit = 120.0f;
+    float _roundTimeLimit = 120.0f;
     bool _spaceWasDown = false;
 
     bool _paused = false;

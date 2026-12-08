@@ -39,6 +39,7 @@ private:
     void drawScopeOverlay(float ui);
     void drawStartHint(float ui);
     void drawStartMenu(float ui);
+    void drawBuyMenu(float ui);
     void drawPauseMenu(float ui);
     void drawScoreboard(float ui);
     void drawDeathScreen(float ui);

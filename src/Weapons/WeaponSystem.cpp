@@ -415,6 +415,27 @@ bool WeaponSystem::isAvailable(int index) const {
     return index >= 0 && index < static_cast<int>(_available.size()) && _available[index];
 }
 
+bool WeaponSystem::buyPrimary(int primaryIndex) {
+    if (primaryIndex <= 0 || primaryIndex >= static_cast<int>(_weapons.size())) return false;
+    if (primaryIndex == _primaryIndex) return false;
+
+    _primaryIndex = primaryIndex;
+    _available.assign(_weapons.size(), false);
+    _available[0] = true;
+    _available[primaryIndex] = true;
+    _currentWeapon = primaryIndex;
+    _reloading = false;
+    _reloadTimer = 0.0f;
+    _fireTimer = 0.0f;
+    _recoilVisual = 0.0f;
+    _switchAnim = 0.0f;
+    _spread = 0.0f;
+    _scopeDesired = false;
+    _scopeBlend = 0.0f;
+    if (auto* audio = _game->getAudio()) audio->play(SoundId::WeaponSwitch, 0.55f);
+    return true;
+}
+
 std::string WeaponSystem::getLoadoutSummary() const {
     return "1 PISTOL   " + std::to_string(_primaryIndex + 1) + " " +
            _weapons[_primaryIndex].name + "   Q/E CYCLE";

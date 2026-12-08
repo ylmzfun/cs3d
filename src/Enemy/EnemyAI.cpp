@@ -30,12 +30,39 @@ bool blockedAt(Game* game, const glm::vec3& pos, float radius) {
 
 } // namespace
 
-EnemyAI::EnemyAI(Game* game, const glm::vec3& spawnPos, int index)
-    : _game(game), _position(spawnPos), _spawnPos(spawnPos), _index(index) {
+EnemyAI::EnemyAI(Game* game, const glm::vec3& spawnPos, int index, EnemyType type)
+    : _game(game), _position(spawnPos), _spawnPos(spawnPos), _index(index),
+      _type(type) {
     _position.y = 0.0f;
     _angle = static_cast<float>(rand() % 360);
     _reactionDelay = 0.28f + static_cast<float>(rand() % 25) / 100.0f;
     _strafeDir = (rand() % 2 == 0) ? -1 : 1;
+
+    float healthScale = _game->getDifficultyHealthScale();
+    _health = std::max(1, static_cast<int>(std::round(100.0f * healthScale)));
+    _maxHealth = _health;
+    _attackDamage *= _game->getDifficultyDamageScale();
+    _reactionDelay *= _game->getDifficultyReactionScale();
+    _detectionRange *= std::max(0.8f, _game->getDifficultyReactionScale());
+
+    if (_type == EnemyType::Heavy) {
+        _health = std::max(1, static_cast<int>(std::round(_health * 1.5f)));
+        _maxHealth = _health;
+        _moveSpeed *= 0.82f;
+        _chaseSpeed *= 0.84f;
+        _attackDamage *= 1.25f;
+        _attackCooldown *= 0.9f;
+        _scale = 1.10f;
+    } else if (_type == EnemyType::Scout) {
+        _health = std::max(1, static_cast<int>(std::round(_health * 0.7f)));
+        _maxHealth = _health;
+        _moveSpeed *= 1.18f;
+        _chaseSpeed *= 1.18f;
+        _attackDamage *= 0.8f;
+        _attackCooldown *= 0.85f;
+        _scale = 0.93f;
+    }
+
     findPatrolTarget();
 }
 
@@ -43,15 +70,15 @@ EnemyAI::~EnemyAI() {}
 
 AABB EnemyAI::getBodyAABB() const {
     return AABB{
-        _position + glm::vec3(-0.30f, 0.05f, -0.30f),
-        _position + glm::vec3(0.30f, 1.50f, 0.30f)
+        _position + glm::vec3(-0.30f * _scale, 0.05f * _scale, -0.30f * _scale),
+        _position + glm::vec3(0.30f * _scale, 1.50f * _scale, 0.30f * _scale)
     };
 }
 
 AABB EnemyAI::getHeadAABB() const {
     return AABB{
-        _position + glm::vec3(-0.15f, 1.52f, -0.15f),
-        _position + glm::vec3(0.15f, 1.82f, 0.15f)
+        _position + glm::vec3(-0.15f * _scale, 1.52f * _scale, -0.15f * _scale),
+        _position + glm::vec3(0.15f * _scale, 1.82f * _scale, 0.15f * _scale)
     };
 }
 
@@ -463,6 +490,18 @@ void EnemyAI::render() {
     Material vest = Materials::Vest();
     Material headMat = Materials::Balaclava();
 
+    if (_type == EnemyType::Heavy) {
+        torso = Material({0.08f, 0.06f, 0.05f}, {0.28f, 0.22f, 0.17f},
+                         {0.08f, 0.07f, 0.06f}, 2.0f);
+        vest = Material({0.10f, 0.035f, 0.03f}, {0.42f, 0.12f, 0.08f},
+                        {0.15f, 0.04f, 0.03f}, 3.0f);
+    } else if (_type == EnemyType::Scout) {
+        torso = Material({0.28f, 0.30f, 0.22f}, {0.58f, 0.62f, 0.45f},
+                         {0.10f, 0.10f, 0.08f}, 1.0f);
+        vest = Material({0.08f, 0.09f, 0.10f}, {0.20f, 0.23f, 0.24f},
+                        {0.06f, 0.07f, 0.07f}, 4.0f);
+    }
+
     if (_flashTimer > 0) {
         Material flash({0.45f, 0.10f, 0.06f}, {0.95f, 0.32f, 0.24f}, {0.10f, 0.03f, 0.02f}, 2.0f);
         torso = flash;
@@ -481,6 +520,7 @@ void EnemyAI::render() {
 
     glPushMatrix();
     glTranslatef(_position.x, _position.y + fall * 0.17f, _position.z);
+    glScalef(_scale, _scale, _scale);
     glRotatef(_angle, 0, 1, 0);
     if (fall > 0.0f) glRotatef(fall * 88.0f, 1, 0, 0);
 

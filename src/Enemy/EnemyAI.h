@@ -11,9 +11,16 @@ enum class EnemyState {
     Idle, Patrol, Chase, Attack, Dead
 };
 
+enum class EnemyType {
+    Rifleman,
+    Heavy,
+    Scout
+};
+
 class EnemyAI {
 public:
-    EnemyAI(Game* game, const glm::vec3& spawnPos, int index);
+    EnemyAI(Game* game, const glm::vec3& spawnPos, int index,
+            EnemyType type = EnemyType::Rifleman);
     ~EnemyAI();
 
     void update(float delta);
@@ -28,7 +35,7 @@ public:
     int getHealth() const { return _health; }
     int getMaxHealth() const { return _maxHealth; }
     glm::vec3 getPosition() const { return _position; }   // feet
-    glm::vec3 getEyePosition() const { return _position + glm::vec3(0, 1.62f, 0); }
+    glm::vec3 getEyePosition() const { return _position + glm::vec3(0, 1.62f * _scale, 0); }
     AABB getBodyAABB() const;
     AABB getHeadAABB() const;
 
@@ -63,6 +70,8 @@ private:
     int _health = 100;
     int _maxHealth = 100;
     int _index = 0;
+    EnemyType _type = EnemyType::Rifleman;
+    float _scale = 1.0f;
 
     float _angle = 0.0f;
     float _bobTimer = 0.0f;

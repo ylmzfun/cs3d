@@ -86,6 +86,24 @@ const SceneInfo kScenes[] = {
         glm::vec3(0.72f, 0.84f, 1.00f), 0.70f, 0.78f, 18.0f
     },
 };
+
+const DifficultyInfo kDifficulties[] = {
+    {"RECRUIT", "FEWER HOSTILES  /  SOFTER AIM", 5, 0.75f, 1.25f, 0.90f},
+    {"VETERAN", "STANDARD THREAT", 7, 1.00f, 1.00f, 1.00f},
+    {"ELITE", "FULL CONTACT  /  SHARPER AIM", 7, 1.35f, 0.72f, 1.12f},
+};
+
+const OutfitInfo kOutfits[] = {
+    {"URBAN", "WARM ORANGE  /  STANDARD SLEEVE", glm::vec3(0.95f, 0.60f, 0.20f)},
+    {"DESERT", "SAND GOLD  /  DUST CAMO", glm::vec3(0.90f, 0.74f, 0.34f)},
+    {"ARCTIC", "COOL CYAN  /  COLD WEATHER", glm::vec3(0.28f, 0.82f, 0.95f)},
+};
+
+const PeripheralInfo kPeripherals[] = {
+    {"PRECISION", "LOW SENS  /  CYAN RETICLE", 0.09f, 3},
+    {"STANDARD", "BALANCED  /  GREEN RETICLE", 0.11f, 0},
+    {"SPEED", "HIGH SENS  /  YELLOW RETICLE", 0.14f, 2},
+};
 } // namespace
 
 int Game::getLoadoutCount() const {
@@ -100,6 +118,18 @@ int Game::getSceneCount() const {
     return static_cast<int>(sizeof(kScenes) / sizeof(kScenes[0]));
 }
 
+int Game::getDifficultyCount() const {
+    return static_cast<int>(sizeof(kDifficulties) / sizeof(kDifficulties[0]));
+}
+
+int Game::getOutfitCount() const {
+    return static_cast<int>(sizeof(kOutfits) / sizeof(kOutfits[0]));
+}
+
+int Game::getPeripheralCount() const {
+    return static_cast<int>(sizeof(kPeripherals) / sizeof(kPeripherals[0]));
+}
+
 const LoadoutInfo& Game::getLoadoutInfo(int index) const {
     return kLoadouts[std::clamp(index, 0, getLoadoutCount() - 1)];
 }
@@ -110,6 +140,34 @@ const OperatorInfo& Game::getOperatorInfo(int index) const {
 
 const SceneInfo& Game::getSceneInfo(int index) const {
     return kScenes[std::clamp(index, 0, getSceneCount() - 1)];
+}
+
+const DifficultyInfo& Game::getDifficultyInfo(int index) const {
+    return kDifficulties[std::clamp(index, 0, getDifficultyCount() - 1)];
+}
+
+const OutfitInfo& Game::getOutfitInfo(int index) const {
+    return kOutfits[std::clamp(index, 0, getOutfitCount() - 1)];
+}
+
+const PeripheralInfo& Game::getPeripheralInfo(int index) const {
+    return kPeripherals[std::clamp(index, 0, getPeripheralCount() - 1)];
+}
+
+glm::vec3 Game::getAccentColor() const {
+    return getOutfitInfo(_outfitIndex).accent;
+}
+
+float Game::getDifficultyDamageScale() const {
+    return getDifficultyInfo(_difficultyIndex).damageScale;
+}
+
+float Game::getDifficultyReactionScale() const {
+    return getDifficultyInfo(_difficultyIndex).reactionScale;
+}
+
+float Game::getDifficultyHealthScale() const {
+    return getDifficultyInfo(_difficultyIndex).healthScale;
 }
 
 void Game::loadSettings() {
@@ -138,6 +196,12 @@ void Game::loadSettings() {
                 _operatorIndex = std::clamp(std::stoi(value), 0, getOperatorCount() - 1);
             } else if (key == "scene") {
                 _sceneIndex = std::clamp(std::stoi(value), 0, getSceneCount() - 1);
+            } else if (key == "difficulty") {
+                _difficultyIndex = std::clamp(std::stoi(value), 0, getDifficultyCount() - 1);
+            } else if (key == "outfit") {
+                _outfitIndex = std::clamp(std::stoi(value), 0, getOutfitCount() - 1);
+            } else if (key == "peripheral") {
+                _peripheralIndex = std::clamp(std::stoi(value), 0, getPeripheralCount() - 1);
             }
         } catch (...) {
             // Corrupt settings line: keep the default.
@@ -158,6 +222,9 @@ void Game::saveSettings() {
     out << "loadout=" << _loadoutIndex << "\n";
     out << "operator=" << _operatorIndex << "\n";
     out << "scene=" << _sceneIndex << "\n";
+    out << "difficulty=" << _difficultyIndex << "\n";
+    out << "outfit=" << _outfitIndex << "\n";
+    out << "peripheral=" << _peripheralIndex << "\n";
 }
 
 void Game::buildStaticMap() {
@@ -415,8 +482,16 @@ void Game::init() {
 
     _inMenu = true;
     _menuFocus = 0;
+    _menuTab = 0;
     _menuHover = -1;
     _menuInputPrimed = false;
+    _menuTabWasDown = false;
+
+    _money = 1000;
+    _buyMenuOpen = false;
+    _buyKeyWasDown = false;
+    _roundRewardGranted = false;
+    for (bool& down : _buyChoiceDown) down = false;
 
     _roundTimeLeft = _roundTimeLimit;
     _audio = new Audio();
@@ -460,18 +535,32 @@ void Game::update(float delta) {
         return;
     }
 
+    auto* window = _app->getWindow();
+    if (_buyMenuOpen) {
+        updateBuyMenuInput();
+        _hud->update(delta);
+        return;
+    }
+
     updateSystemInput();
     if (_paused) {
-        auto* window = _app->getWindow();
         _grenadeKeyWasDown = glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS;
         _flashKeyWasDown = glfwGetKey(window, GLFW_KEY_H) == GLFW_PRESS;
         _smokeKeyWasDown = glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS;
         return;
     }
 
-    updateEffects(delta);
+    bool buyNow = glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS;
+    if (buyNow && !_buyKeyWasDown && _roundState == RoundState::Playing && isInBuyZone()) {
+        _buyMenuOpen = true;
+        _buyKeyWasDown = true;
+        for (bool& down : _buyChoiceDown) down = false;
+        _hud->update(delta);
+        return;
+    }
+    _buyKeyWasDown = buyNow;
 
-    auto* window = _app->getWindow();
+    updateEffects(delta);
 
     bool gNow = glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS;
     bool hNow = glfwGetKey(window, GLFW_KEY_H) == GLFW_PRESS;
@@ -532,6 +621,8 @@ void Game::update(float delta) {
         _roundState = RoundState::Dead;
         _roundTimer = 0.0f;
         _deaths++;
+        awardRound(false);
+        _buyMenuOpen = false;
         if (_weaponSys) _weaponSys->cancelScope();
         return;
     }
@@ -546,6 +637,8 @@ void Game::update(float delta) {
         _bombPlanted = false;
         _bombTimer = 0.0f;
         _roundTimer = 0.0f;
+        awardRound(true);
+        _buyMenuOpen = false;
         if (_weaponSys) _weaponSys->cancelScope();
         return;
     }
@@ -556,6 +649,8 @@ void Game::update(float delta) {
             _roundTimeLeft = 0.0f;
             _roundState = RoundState::Lost;
             _roundTimer = 0.0f;
+            awardRound(false);
+            _buyMenuOpen = false;
             if (_weaponSys) _weaponSys->cancelScope();
         }
     }
@@ -571,6 +666,7 @@ void Game::updateMenuInput(float delta) {
     bool rightNow = glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS;
     bool enterNow = glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS ||
                     glfwGetKey(window, GLFW_KEY_KP_ENTER) == GLFW_PRESS;
+    bool tabNow = glfwGetKey(window, GLFW_KEY_TAB) == GLFW_PRESS;
     bool escNow = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
     bool mouseNow = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
 
@@ -590,6 +686,7 @@ void Game::updateMenuInput(float delta) {
         _menuLeftWasDown = leftNow;
         _menuRightWasDown = rightNow;
         _menuEnterWasDown = enterNow;
+        _menuTabWasDown = tabNow;
         _menuEscWasDown = escNow;
         _menuMouseWasDown = mouseNow;
         _menuInputPrimed = true;
@@ -600,37 +697,74 @@ void Game::updateMenuInput(float delta) {
         if (_audio) _audio->play(SoundId::WeaponSwitch, 0.35f);
     };
 
+    auto applyPeripheral = [&]() {
+        const PeripheralInfo& peripheral = getPeripheralInfo(_peripheralIndex);
+        _sensitivity = peripheral.sensitivity;
+        _crosshairColorIndex = peripheral.crosshair;
+        if (_player) _player->setMouseSensitivity(_sensitivity);
+        saveSettings();
+    };
+
+    auto selectOption = [&](int tab, int option) {
+        _menuTab = std::clamp(tab, 0, 4);
+        if (_menuTab == 0) {
+            _loadoutIndex = std::clamp(option, 0, getLoadoutCount() - 1);
+        } else if (_menuTab == 1) {
+            _outfitIndex = std::clamp(option, 0, getOutfitCount() - 1);
+        } else if (_menuTab == 2) {
+            _peripheralIndex = std::clamp(option, 0, getPeripheralCount() - 1);
+            applyPeripheral();
+        } else if (_menuTab == 3) {
+            _sceneIndex = std::clamp(option, 0, getSceneCount() - 1);
+            setupLighting();
+        } else {
+            _difficultyIndex = std::clamp(option, 0, getDifficultyCount() - 1);
+        }
+        saveSettings();
+    };
+
+    int optionCount = 3;
+    if (_menuTab == 0) optionCount = getLoadoutCount();
+    else if (_menuTab == 1) optionCount = getOutfitCount();
+    else if (_menuTab == 2) optionCount = getPeripheralCount();
+    else if (_menuTab == 3) optionCount = getSceneCount();
+    else optionCount = getDifficultyCount();
+
     if (upNow && !_menuUpWasDown) {
-        _menuFocus = (_menuFocus + 3) % 4;
+        _menuFocus = (_menuFocus + 2) % 3;
         clickFeedback();
     }
     if (downNow && !_menuDownWasDown) {
-        _menuFocus = (_menuFocus + 1) % 4;
+        _menuFocus = (_menuFocus + 1) % 3;
+        clickFeedback();
+    }
+    if (tabNow && !_menuTabWasDown) {
+        _menuTab = (_menuTab + 1) % 5;
+        _menuFocus = 1;
         clickFeedback();
     }
 
-    if (leftNow && !_menuLeftWasDown) {
-        if (_menuFocus == 0) {
-            _loadoutIndex = (_loadoutIndex + getLoadoutCount() - 1) % getLoadoutCount();
-            saveSettings(); clickFeedback();
-        } else if (_menuFocus == 1) {
+    if (_menuFocus == 0) {
+        if (leftNow && !_menuLeftWasDown) {
             _operatorIndex = (_operatorIndex + getOperatorCount() - 1) % getOperatorCount();
             saveSettings(); clickFeedback();
-        } else if (_menuFocus == 2) {
-            _sceneIndex = (_sceneIndex + getSceneCount() - 1) % getSceneCount();
-            setupLighting(); saveSettings(); clickFeedback();
         }
-    }
-    if (rightNow && !_menuRightWasDown) {
-        if (_menuFocus == 0) {
-            _loadoutIndex = (_loadoutIndex + 1) % getLoadoutCount();
-            saveSettings(); clickFeedback();
-        } else if (_menuFocus == 1) {
+        if (rightNow && !_menuRightWasDown) {
             _operatorIndex = (_operatorIndex + 1) % getOperatorCount();
             saveSettings(); clickFeedback();
-        } else if (_menuFocus == 2) {
-            _sceneIndex = (_sceneIndex + 1) % getSceneCount();
-            setupLighting(); saveSettings(); clickFeedback();
+        }
+    } else if (_menuFocus == 1) {
+        int selected = _menuTab == 0 ? _loadoutIndex
+                    : _menuTab == 1 ? _outfitIndex
+                    : _menuTab == 2 ? _peripheralIndex
+                    : _menuTab == 3 ? _sceneIndex : _difficultyIndex;
+        if (leftNow && !_menuLeftWasDown) {
+            selectOption(_menuTab, (selected + optionCount - 1) % optionCount);
+            clickFeedback();
+        }
+        if (rightNow && !_menuRightWasDown) {
+            selectOption(_menuTab, (selected + 1) % optionCount);
+            clickFeedback();
         }
     }
 
@@ -638,7 +772,7 @@ void Game::updateMenuInput(float delta) {
         startMatch();
         return;
     }
-    if ((escNow && !_menuEscWasDown)) {
+    if (escNow && !_menuEscWasDown) {
         _quitRequested = true;
         return;
     }
@@ -648,17 +782,20 @@ void Game::updateMenuInput(float delta) {
             startMatch();
             return;
         }
-        if (hit >= 0 && hit < 30) {
-            int row = hit / 10;
-            int option = hit % 10;
-            _menuFocus = row;
-            if (row == 0) _loadoutIndex = option;
-            else if (row == 1) _operatorIndex = option;
-            else if (row == 2) {
-                _sceneIndex = option;
-                setupLighting();
-            }
+        if (hit >= 60 && hit < 63) {
+            _menuFocus = 0;
+            _operatorIndex = hit - 60;
             saveSettings();
+            clickFeedback();
+        } else if (hit >= 70 && hit < 75) {
+            _menuTab = hit - 70;
+            _menuFocus = 1;
+            clickFeedback();
+        } else if (hit >= 100) {
+            int tab = (hit - 100) / 10;
+            int option = (hit - 100) % 10;
+            _menuFocus = 1;
+            selectOption(tab, option);
             clickFeedback();
         }
     }
@@ -668,6 +805,7 @@ void Game::updateMenuInput(float delta) {
     _menuLeftWasDown = leftNow;
     _menuRightWasDown = rightNow;
     _menuEnterWasDown = enterNow;
+    _menuTabWasDown = tabNow;
     _menuEscWasDown = escNow;
     _menuMouseWasDown = mouseNow;
 }
@@ -690,6 +828,11 @@ void Game::startMatch() {
     _roundTimeLeft = _roundTimeLimit;
     _spaceWasDown = false;
     _escWasDown = false;
+    _money = 1000;
+    _buyMenuOpen = false;
+    _buyKeyWasDown = false;
+    _roundRewardGranted = false;
+    for (bool& down : _buyChoiceDown) down = false;
 
     _bombPlanted = false;
     _wonByBomb = false;
@@ -727,8 +870,14 @@ void Game::resetActors() {
 
     for (auto* e : _enemies) delete e;
     _enemies.clear();
-    for (size_t i = 0; i < _enemySpawns.size(); i++) {
-        _enemies.push_back(new EnemyAI(this, _enemySpawns[i], static_cast<int>(i)));
+    const DifficultyInfo& difficulty = getDifficultyInfo(_difficultyIndex);
+    int enemyCount = std::min(difficulty.enemyCount,
+                              static_cast<int>(_enemySpawns.size()));
+    for (int i = 0; i < enemyCount; i++) {
+        EnemyType type = EnemyType::Rifleman;
+        if (i == 0 || i == 5) type = EnemyType::Heavy;
+        else if (i == 2 || i == 6) type = EnemyType::Scout;
+        _enemies.push_back(new EnemyAI(this, _enemySpawns[i], i, type));
     }
 
     applyMatchSetup();
@@ -750,7 +899,9 @@ void Game::returnToMenu() {
     if (_inMenu) return;
     _paused = false;
     _inMenu = true;
+    _buyMenuOpen = false;
     _menuFocus = 0;
+    _menuTab = 0;
     _menuHover = -1;
     _menuInputPrimed = false;
     _menuMouseWasDown = false;
@@ -758,6 +909,62 @@ void Game::returnToMenu() {
     if (_weaponSys) _weaponSys->cancelScope();
     if (_player) _player->resetMouseLook();
     _app->releaseCursor();
+}
+
+bool Game::isInBuyZone() const {
+    if (!_player) return false;
+    glm::vec3 p = _player->getPosition();
+    return p.z > 18.0f && fabsf(p.x) < 12.0f;
+}
+
+void Game::updateBuyMenuInput() {
+    auto* window = _app->getWindow();
+    bool bNow = glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS;
+    bool escNow = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
+    if ((bNow && !_buyKeyWasDown) || escNow) {
+        _buyMenuOpen = false;
+        _buyKeyWasDown = bNow;
+        for (bool& down : _buyChoiceDown) down = false;
+        return;
+    }
+
+    int keys[8] = {GLFW_KEY_1, GLFW_KEY_2, GLFW_KEY_3, GLFW_KEY_4,
+                   GLFW_KEY_5, GLFW_KEY_6, GLFW_KEY_7, GLFW_KEY_8};
+    for (int i = 0; i < 8; i++) {
+        bool down = glfwGetKey(window, keys[i]) == GLFW_PRESS;
+        if (down && !_buyChoiceDown[i]) buyItem(i);
+        _buyChoiceDown[i] = down;
+    }
+    _buyKeyWasDown = bNow;
+}
+
+bool Game::buyItem(int item) {
+    static const int costs[8] = {650, 300, 200, 300, 2700, 1800, 4750, 1500};
+    if (item < 0 || item >= 8 || _money < costs[item]) return false;
+
+    if (item == 0) {
+        if (!_player || _player->getArmor() >= 100) return false;
+        _player->buyArmor();
+    } else if (item == 1) {
+        _grenadeCount++;
+    } else if (item == 2) {
+        _flashCount++;
+    } else if (item == 3) {
+        _smokeCount++;
+    } else {
+        if (!_weaponSys || !_weaponSys->buyPrimary(item - 3)) return false;
+    }
+
+    _money -= costs[item];
+    if (_audio) _audio->play(SoundId::WeaponSwitch, 0.4f);
+    return true;
+}
+
+void Game::awardRound(bool won) {
+    if (_roundRewardGranted) return;
+    _roundRewardGranted = true;
+    _money += won ? 3000 : 1400;
+    _buyMenuOpen = false;
 }
 
 void Game::render() {
@@ -1351,8 +1558,8 @@ void Game::renderSmoke() {
             glm::vec3 center = cloud.position +
                 glm::vec3(cosf(angle) * rr, (h3 - 0.5f) * 1.7f, sinf(angle) * rr);
             float size = (1.05f + 1.35f * h1) * (0.65f + 0.35f * grow);
-            float alpha = (0.075f + 0.105f * h2) * opacity;
-            float shade = 0.55f + 0.06f * h3;
+            float alpha = (0.070f + 0.095f * h2) * opacity;
+            float shade = 0.48f + 0.055f * h3;
             MeshBuilder::drawBillboardQuad(center, right, up, size, size,
                                            Color(shade, shade + 0.01f,
                                                  shade - 0.01f, alpha));
@@ -1797,6 +2004,7 @@ void Game::detonateBomb() {
     explodeGrenade(pos, false);
     _roundState = RoundState::Won;
     _roundTimer = 0.0f;
+    awardRound(true);
 }
 
 void Game::onBombDefused() {
@@ -1807,6 +2015,7 @@ void Game::onBombDefused() {
     _bombDefused = true;
     _roundState = RoundState::Lost;
     _roundTimer = 0.0f;
+    awardRound(false);
     if (_weaponSys) _weaponSys->cancelScope();
 }
 
@@ -1850,6 +2059,7 @@ void Game::onHit(bool headshot, bool killed) {
 void Game::addKill(const std::string& weaponName, bool headshot) {
     _kills++;
     if (headshot) _headshotKills++;
+    _money += 300;
     if (_hud) _hud->addKillFeed(weaponName, headshot);
 }
 
@@ -1866,6 +2076,10 @@ void Game::restart() {
     _roundTimeLeft = _roundTimeLimit;
     _spaceWasDown = false;
     _paused = false;
+    _buyMenuOpen = false;
+    _buyKeyWasDown = false;
+    _roundRewardGranted = false;
+    for (bool& down : _buyChoiceDown) down = false;
 
     resetActors();
 
@@ -1900,6 +2114,11 @@ int Game::getEnemiesAlive() const {
         if (!e->isDead()) alive++;
     }
     return alive;
+}
+
+int Game::getEnemyTotal() const {
+    return std::min(getDifficultyInfo(_difficultyIndex).enemyCount,
+                    static_cast<int>(_enemySpawns.size()));
 }
 
 int Game::getWidth() const {

@@ -14,6 +14,7 @@ public:
     void takeDamage(float amount, const glm::vec3& sourcePos);
     void respawn(const glm::vec3& spawnPos);
     void setProfile(int maxHealth, float moveSpeedMultiplier, int armor);
+    void buyArmor();
     void addRecoil(float pitchDeg, float yawDeg);
 
     glm::vec3 getPosition() const { return _position; }

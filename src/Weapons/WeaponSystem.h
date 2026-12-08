@@ -37,6 +37,7 @@ public:
     void nextWeapon();
     void prevWeapon();
     void applyLoadout(int primaryIndex);
+    bool buyPrimary(int primaryIndex);
     bool isAvailable(int index) const;
     std::string getLoadoutSummary() const;
 
