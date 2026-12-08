@@ -210,6 +210,8 @@ public:
     float getSmokeScreenAlpha() const;
     bool smokeBlocksSight(const glm::vec3& from, const glm::vec3& to) const;
     int getMoney() const { return _money; }
+    float getMoneyPopupTimer() const { return _moneyPopupTimer; }
+    int getMoneyPopupAmount() const { return _moneyPopupAmount; }
     bool isBuyMenuOpen() const { return _buyMenuOpen; }
     bool isInBuyZone() const;
     bool isBombPlanted() const { return _bombPlanted; }
@@ -333,6 +335,8 @@ private:
     bool _menuMouseWasDown = false;
 
     int _money = 1000;
+    float _moneyPopupTimer = 0.0f;
+    int _moneyPopupAmount = 0;
     bool _buyMenuOpen = false;
     int _buyMenuHover = -1;
     bool _buyKeyWasDown = false;

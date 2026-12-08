@@ -488,6 +488,8 @@ void Game::init() {
     _menuTabWasDown = false;
 
     _money = 1000;
+    _moneyPopupTimer = 0.0f;
+    _moneyPopupAmount = 0;
     _buyMenuOpen = false;
     _buyMenuHover = -1;
     _buyKeyWasDown = false;
@@ -536,6 +538,8 @@ void Game::update(float delta) {
         _hud->update(delta);
         return;
     }
+
+    _moneyPopupTimer = std::max(0.0f, _moneyPopupTimer - delta);
 
     auto* window = _app->getWindow();
     if (_buyMenuOpen) {
@@ -838,6 +842,8 @@ void Game::startMatch() {
     _spaceWasDown = false;
     _escWasDown = false;
     _money = 1000;
+    _moneyPopupTimer = 0.0f;
+    _moneyPopupAmount = 0;
     _buyMenuOpen = false;
     _buyMenuHover = -1;
     _buyKeyWasDown = false;
@@ -915,6 +921,7 @@ void Game::returnToMenu() {
     _buyMenuOpen = false;
     _buyMenuHover = -1;
     _buyMouseWasDown = false;
+    _moneyPopupTimer = 0.0f;
     _menuFocus = 0;
     _menuTab = 0;
     _menuHover = -1;
@@ -1012,6 +1019,8 @@ void Game::awardRound(bool won) {
     if (_roundRewardGranted) return;
     _roundRewardGranted = true;
     _money += won ? 3000 : 1400;
+    _moneyPopupTimer = 2.4f;
+    _moneyPopupAmount = won ? 3000 : 1400;
     setBuyMenuOpen(false);
 }
 
@@ -2108,6 +2117,8 @@ void Game::addKill(const std::string& weaponName, bool headshot) {
     _kills++;
     if (headshot) _headshotKills++;
     _money += 300;
+    _moneyPopupTimer = 1.4f;
+    _moneyPopupAmount = 300;
     if (_hud) _hud->addKillFeed(weaponName, headshot);
 }
 
@@ -2125,6 +2136,7 @@ void Game::restart() {
     _buyPhaseTimer = 8.0f;
     _spaceWasDown = false;
     _paused = false;
+    _moneyPopupTimer = 0.0f;
     setBuyMenuOpen(false);
     _buyKeyWasDown = false;
     _roundRewardGranted = false;

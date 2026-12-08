@@ -539,6 +539,16 @@ void GameHUD::drawAmmo(float ui) {
     drawText(right - moneyW, baseY + 100.0f * ui, money, moneyPixel,
              0.88f, 0.78f, 0.32f, 0.90f);
 
+    float popupTimer = _game->getMoneyPopupTimer();
+    if (popupTimer > 0.0f) {
+        std::string popup = "+$" + std::to_string(_game->getMoneyPopupAmount());
+        float popupPixel = 1.55f * ui;
+        float popupW = measureText(popup, popupPixel);
+        float fade = std::clamp(popupTimer / 0.6f, 0.0f, 1.0f);
+        drawText(right - moneyW - 12.0f * ui - popupW, baseY + 101.0f * ui,
+                 popup, popupPixel, 0.52f, 0.92f, 0.45f, 0.92f * fade);
+    }
+
     if (_game->isInBuyZone() && !_game->isBuyMenuOpen()) {
         std::string buyHint = "B BUY";
         float buyPixel = 1.35f * ui;
