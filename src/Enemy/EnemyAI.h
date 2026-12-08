@@ -18,16 +18,19 @@ public:
 
     void update(float delta);
     void render();
-    void takeDamage(int damage, bool headshot = false);
+    bool takeDamage(int damage, bool headshot = false);
+    void alert(const glm::vec3& targetPos);
+    void flash(float duration);
 
     bool isDead() const { return _state == EnemyState::Dead; }
+    bool isAlerted() const { return _state == EnemyState::Chase || _state == EnemyState::Attack; }
+    float getDefuseTimer() const { return _state == EnemyState::Dead ? 0.0f : _defuseTimer; }
     int getHealth() const { return _health; }
     int getMaxHealth() const { return _maxHealth; }
-    glm::vec3 getPosition() const { return _position; }
-    AABB getWorldAABB() const;
+    glm::vec3 getPosition() const { return _position; }   // feet
+    glm::vec3 getEyePosition() const { return _position + glm::vec3(0, 1.62f, 0); }
+    AABB getBodyAABB() const;
     AABB getHeadAABB() const;
-    bool wasLastHitHeadshot() const { return _lastHitHeadshot; }
-    void clearHeadshotFlag() { _lastHitHeadshot = false; }
 
 private:
     void setState(EnemyState newState);
@@ -35,21 +38,27 @@ private:
     void updateAttack(float delta);
     bool canSeePlayer();
     void findPatrolTarget();
+    bool moveWithSliding(const glm::vec3& delta);
 
     Game* _game = nullptr;
-    glm::vec3 _position;
+    glm::vec3 _position;      // feet position
     glm::vec3 _spawnPos;
     glm::vec3 _patrolTarget;
+    glm::vec3 _lastKnownPos{0};
+    bool _hasLastKnown = false;
+    bool _playerVisible = false;
     EnemyState _state = EnemyState::Idle;
     float _stateTimer = 0.0f;
 
-    float _moveSpeed = 3.5f;
-    float _chaseSpeed = 5.5f;
-    float _attackRange = 20.0f;
-    float _detectionRange = 30.0f;
-    float _attackDamage = 10.0f;
-    float _attackCooldown = 0.5f;
+    float _moveSpeed = 2.2f;
+    float _chaseSpeed = 4.3f;
+    float _attackRange = 15.0f;
+    float _detectionRange = 38.0f;
+    float _attackDamage = 9.0f;
+    float _attackCooldown = 0.42f;
     float _attackTimer = 0.0f;
+    float _reactionTimer = 0.0f;
+    float _reactionDelay = 0.35f;
 
     int _health = 100;
     int _maxHealth = 100;
@@ -58,8 +67,13 @@ private:
     float _angle = 0.0f;
     float _bobTimer = 0.0f;
 
-    // Hit feedback
     float _flashTimer = 0.0f;
+    float _muzzleFlash = 0.0f;
+    float _deadTimer = 0.0f;
+    float _gunKick = 0.0f;
+    float _strafeTimer = 0.0f;
+    int _strafeDir = 1;
+    float _defuseTimer = 0.0f;
+    float _blindTimer = 0.0f;
     glm::vec3 _knockbackDir{0};
-    bool _lastHitHeadshot = false;
 };
