@@ -38,6 +38,7 @@ public:
     void prevWeapon();
     void applyLoadout(int primaryIndex);
     bool buyPrimary(int primaryIndex);
+    bool buySidearm(int index);
     bool isAvailable(int index) const;
     std::string getLoadoutSummary() const;
 
@@ -49,6 +50,7 @@ public:
     const std::string& getWeaponName() const { return _weapons[_currentWeapon].name; }
     int getWeaponIndex() const { return _currentWeapon; }
     int getPrimaryIndex() const { return _primaryIndex; }
+    int getPistolIndex() const { return _pistolIndex; }
     int getWeaponCount() const { return static_cast<int>(_weapons.size()); }
     bool isReloading() const { return _reloading; }
     float getReloadProgress() const;
@@ -77,6 +79,7 @@ private:
     ShotResult trace(const glm::vec3& origin, const glm::vec3& dir, float range) const;
     bool performShot();
     void drawPistol();
+    void drawDeagle();
     void drawRifle();
     void drawCarbine();
     void drawSMG();
@@ -90,6 +93,7 @@ private:
     std::vector<bool> _available;
     int _currentWeapon = 1;
     int _primaryIndex = 1;
+    int _pistolIndex = 0;
 
     std::vector<int> _magAmmo;
     std::vector<int> _reserveAmmo;

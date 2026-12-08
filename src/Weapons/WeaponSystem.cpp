@@ -43,6 +43,7 @@ WeaponSystem::WeaponSystem(Game* game) : _game(game) {
         {"AWP",      10, 30, 115, 1.45f, 200.0f, false, 3.8f, 1.00f, 3.2f, 3.8f, 0.00f, 1, 2.9f},
         {"MP5",      30, 120, 27, 0.08f, 85.0f, true, 0.7f, 0.55f, 0.45f, 4.2f, 0.24f, 1, 2.4f},
         {"M4A1",     30, 90, 31, 0.095f, 110.0f, true, 1.05f, 0.80f, 0.22f, 2.7f, 0.30f, 1, 2.1f},
+        {"DEAGLE",    7, 35, 35, 0.24f, 115.0f, false, 2.6f, 0.60f, 0.90f, 3.8f, 0.60f, 1, 1.9f},
     };
 
     _magAmmo.resize(_weapons.size());
@@ -167,7 +168,7 @@ void WeaponSystem::update(float delta) {
         }
         if (glfwGetKey(window, key) == GLFW_RELEASE) state = false;
     };
-    checkKey(GLFW_KEY_1, onePressed, 0);
+    checkKey(GLFW_KEY_1, onePressed, _pistolIndex);
     checkKey(GLFW_KEY_2, twoPressed, 1);
     checkKey(GLFW_KEY_3, threePressed, 2);
     checkKey(GLFW_KEY_4, fourPressed, 3);
@@ -242,6 +243,7 @@ void WeaponSystem::fire() {
             case 2: sound = SoundId::Shotgun; break;
             case 3: sound = SoundId::AWP; break;
             case 4: sound = SoundId::SMG; break;
+            case 6: sound = SoundId::Pistol; break;
         }
         audio->play(sound, 1.0f);
     }
@@ -399,6 +401,7 @@ void WeaponSystem::applyLoadout(int primaryIndex) {
         primaryIndex = 1;
     }
     _primaryIndex = primaryIndex;
+    _pistolIndex = 0;
     _available.assign(_weapons.size(), false);
     _available[0] = true;
     _available[primaryIndex] = true;
@@ -414,6 +417,26 @@ void WeaponSystem::applyLoadout(int primaryIndex) {
     _inputsPrimed = false;
 }
 
+bool WeaponSystem::buySidearm(int index) {
+    if (index <= 0 || index >= static_cast<int>(_weapons.size())) return false;
+    if (index == _pistolIndex) return false;
+
+    _available[_pistolIndex] = false;
+    _pistolIndex = index;
+    _available[index] = true;
+    _currentWeapon = index;
+    _reloading = false;
+    _reloadTimer = 0.0f;
+    _fireTimer = 0.0f;
+    _recoilVisual = 0.0f;
+    _switchAnim = 0.0f;
+    _spread = 0.0f;
+    _scopeDesired = false;
+    _scopeBlend = 0.0f;
+    if (auto* audio = _game->getAudio()) audio->play(SoundId::WeaponSwitch, 0.55f);
+    return true;
+}
+
 bool WeaponSystem::isAvailable(int index) const {
     return index >= 0 && index < static_cast<int>(_available.size()) && _available[index];
 }
@@ -424,7 +447,7 @@ bool WeaponSystem::buyPrimary(int primaryIndex) {
 
     _primaryIndex = primaryIndex;
     _available.assign(_weapons.size(), false);
-    _available[0] = true;
+    _available[_pistolIndex] = true;
     _available[primaryIndex] = true;
     _currentWeapon = primaryIndex;
     _reloading = false;
@@ -540,6 +563,7 @@ void WeaponSystem::renderViewModel() {
         case 3: drawAWP(); break;
         case 4: drawSMG(); break;
         case 5: drawCarbine(); break;
+        case 6: drawDeagle(); break;
     }
 
     if (_smokeTimer > 0.0f) {
@@ -553,6 +577,7 @@ void WeaponSystem::renderViewModel() {
             case 3: muzzleZ = -0.650f; break;
             case 4: muzzleZ = -0.480f; break;
             case 5: muzzleZ = -0.545f; break;
+            case 6: muzzleZ = -0.300f; break;
         }
 
         glDisable(GL_LIGHTING);
@@ -703,6 +728,34 @@ void WeaponSystem::drawPistol() {
 
     drawWeaponHands(0);
     drawMuzzleFlash(-0.265f);
+}
+
+// ---- Deagle: heavy long-slide hand cannon ----
+void WeaponSystem::drawDeagle() {
+    Material steel = Materials::GunMetal();
+    steel.ambient = glm::vec3(0.045f, 0.045f, 0.050f);
+    steel.diffuse = glm::vec3(0.20f, 0.21f, 0.23f);
+    Material dark = Materials::GunMetalWorn();
+    Material grip = Materials::WoodGrip();
+    grip.ambient = glm::vec3(0.04f, 0.03f, 0.02f);
+    grip.diffuse = glm::vec3(0.10f, 0.08f, 0.07f);
+
+    MeshBuilder::drawBox(glm::vec3(0, 0.072f, -0.125f), glm::vec3(0.040f, 0.062f, 0.27f), steel);
+    MeshBuilder::drawBox(glm::vec3(0, 0.060f, -0.268f), glm::vec3(0.032f, 0.032f, 0.03f), dark);
+    MeshBuilder::drawBox(glm::vec3(0, 0.018f, -0.045f), glm::vec3(0.036f, 0.05f, 0.17f), dark);
+    MeshBuilder::drawBox(glm::vec3(0, -0.012f, 0.022f), glm::vec3(0.026f, 0.018f, 0.04f), dark);
+
+    glPushMatrix();
+    glTranslatef(0, -0.060f, 0.032f);
+    glRotatef(-15.0f, 1, 0, 0);
+    MeshBuilder::drawBox(glm::vec3(0, -0.06f, 0), glm::vec3(0.032f, 0.12f, 0.056f), grip);
+    glPopMatrix();
+
+    MeshBuilder::drawBox(glm::vec3(0, 0.108f, -0.252f), glm::vec3(0.007f, 0.012f, 0.012f), dark);
+    MeshBuilder::drawBox(glm::vec3(0, 0.108f, -0.040f), glm::vec3(0.018f, 0.012f, 0.012f), dark);
+
+    drawWeaponHands(0);
+    drawMuzzleFlash(-0.300f);
 }
 
 // ---- Carbine: flat-top black polymer rifle ----

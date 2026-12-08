@@ -351,7 +351,8 @@ private:
     int _buyMenuHover = -1;
     bool _buyKeyWasDown = false;
     bool _buyMouseWasDown = false;
-    bool _buyChoiceDown[9] = {false, false, false, false, false, false, false, false, false};
+    bool _buyChoiceDown[10] = {false, false, false, false, false,
+                               false, false, false, false, false};
     bool _roundRewardGranted = false;
 
     std::vector<BulletDecal> _decals;

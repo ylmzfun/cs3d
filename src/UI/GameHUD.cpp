@@ -1306,30 +1306,30 @@ int GameHUD::hitTestBuyMenu(float x, float y) const {
     int w, h;
     glfwGetFramebufferSize(_game->getApp()->getWindow(), &w, &h);
     float ui = h / 720.0f;
-    float panelW = 540.0f * ui;
-    float panelH = 360.0f * ui;
+    float panelW = 560.0f * ui;
+    float panelH = 390.0f * ui;
     float px = w / 2.0f - panelW * 0.5f;
     float py = h / 2.0f - panelH * 0.5f;
     if (x < px || x > px + panelW || y < py || y > py + panelH) return -1;
 
-    float margin = 30.0f * ui;
-    float gap = 10.0f * ui;
-    float cardW = (panelW - margin * 2.0f - gap * 2.0f) / 3.0f;
-    float cardH = 56.0f * ui;
-    float gridTop = py + panelH - 100.0f * ui;
+    float margin = 28.0f * ui;
+    float gap = 12.0f * ui;
+    float cardW = (panelW - margin * 2.0f - gap) / 2.0f;
+    float cardH = 42.0f * ui;
+    float rowGap = 8.0f * ui;
+    float gridTop = py + 300.0f * ui;
     float gridLeft = px + margin;
 
     float gx = x - gridLeft;
     float gy = gridTop - y;
     if (gx < 0.0f || gy < 0.0f) return -1;
     float strideX = cardW + gap;
-    float strideY = cardH + gap;
+    float strideY = cardH + rowGap;
     int col = static_cast<int>(gx / strideX);
     int row = static_cast<int>(gy / strideY);
-    if (col > 2 || row > 2) return -1;
+    if (col > 1 || row > 4) return -1;
     if (gx - col * strideX > cardW || gy - row * strideY > cardH) return -1;
-    int index = row * 3 + col;
-    return index < 9 ? index : -1;
+    return col * 5 + row;
 }
 
 void GameHUD::drawBuyMenu(float ui) {
@@ -1344,8 +1344,8 @@ void GameHUD::drawBuyMenu(float ui) {
     glVertex2f(w, h); glVertex2f(0, h);
     glEnd();
 
-    float panelW = 540.0f * ui;
-    float panelH = 360.0f * ui;
+    float panelW = 560.0f * ui;
+    float panelH = 390.0f * ui;
     float px = cx - panelW * 0.5f;
     float py = cy - panelH * 0.5f;
     glColor4f(0.035f, 0.045f, 0.038f, 0.94f);
@@ -1373,26 +1373,32 @@ void GameHUD::drawBuyMenu(float ui) {
     drawText(cx - subW * 0.5f, py + panelH - 68.0f * ui, sub, subPixel,
              0.72f, 0.72f, 0.62f, 0.88f);
 
-    const char* labels[9] = {
-        "1  KEVLAR 100", "2  FRAG GRENADE", "3  FLASHBANG",
-        "4  SMOKE GRENADE", "5  AK-47", "6  NOVA",
-        "7  AWP", "8  MP5", "9  M4A1"
+    const char* labels[10] = {
+        "1  KEVLAR 100", "2  FRAG GRENADE", "3  FLASHBANG", "4  SMOKE GRENADE",
+        "5  AK-47", "6  NOVA", "7  AWP", "8  MP5", "9  M4A1", "0  DEAGLE"
     };
-    static const int prices[9] = {650, 300, 200, 300, 2700, 1800, 4750, 1500, 3100};
-    float margin = 30.0f * ui;
-    float gap = 10.0f * ui;
-    float cardW = (panelW - margin * 2.0f - gap * 2.0f) / 3.0f;
-    float cardH = 56.0f * ui;
-    float gridTop = py + panelH - 100.0f * ui;
+    static const int prices[10] = {650, 300, 200, 300, 2700, 1800, 4750, 1500, 3100, 700};
+    const char* tags[10] = {
+        "ARMOR", "GRENADE", "GRENADE", "GRENADE", "PRIMARY",
+        "PRIMARY", "PRIMARY", "PRIMARY", "PRIMARY", "SIDEARM"
+    };
+    float margin = 28.0f * ui;
+    float gap = 12.0f * ui;
+    float cardW = (panelW - margin * 2.0f - gap) / 2.0f;
+    float cardH = 42.0f * ui;
+    float rowGap = 8.0f * ui;
+    float gridTop = py + 300.0f * ui;
     int hover = _game->getBuyMenuHover();
     glm::vec3 accent = _game->getAccentColor();
     int money = _game->getMoney();
+    auto* ws = _game->getWeaponSystem();
+    auto* player = _game->getPlayer();
 
-    for (int i = 0; i < 9; i++) {
-        int col = i % 3;
-        int row = i / 3;
+    for (int i = 0; i < 10; i++) {
+        int col = i / 5;
+        int row = i % 5;
         float left = px + margin + col * (cardW + gap);
-        float top = gridTop - row * (cardH + gap);
+        float top = gridTop - row * (cardH + rowGap);
         float bottom = top - cardH;
 
         glColor4f(0.10f, 0.11f, 0.095f, 0.55f);
@@ -1415,23 +1421,36 @@ void GameHUD::drawBuyMenu(float ui) {
             glEnd();
         }
 
-        drawText(left + 9.0f * ui, top - 20.0f * ui, labels[i], 1.32f * ui,
+        drawText(left + 10.0f * ui, top - 16.0f * ui, labels[i], 1.32f * ui,
                  0.90f, 0.88f, 0.78f, 0.95f);
+        drawText(left + 10.0f * ui, top - 33.0f * ui, tags[i], 1.02f * ui,
+                 0.50f, 0.50f, 0.42f, 0.72f);
 
-        bool affordable = money >= prices[i];
-        auto* ws = _game->getWeaponSystem();
-        auto* player = _game->getPlayer();
-        bool equipped = ws && i >= 4 && ws->getPrimaryIndex() == i - 3;
+        bool equipped = ws && ((i >= 4 && i <= 8 && ws->getPrimaryIndex() == i - 3) ||
+                               (i == 9 && ws->getPistolIndex() == 6));
         bool armorFull = i == 0 && player && player->getArmor() >= 100;
+
+        std::string right = "$" + std::to_string(prices[i]);
+        float rightPixel = 1.32f * ui;
+        float rightW = measureText(right, rightPixel);
+        float rightX = left + cardW - 10.0f * ui - rightW;
         if (equipped) {
-            drawText(left + 9.0f * ui, top - 43.0f * ui, "EQUIPPED", 1.20f * ui,
+            right = "EQUIPPED";
+            rightPixel = 1.15f * ui;
+            rightW = measureText(right, rightPixel);
+            rightX = left + cardW - 10.0f * ui - rightW;
+            drawText(rightX, top - 16.0f * ui, right, rightPixel,
                      accent.r, accent.g, accent.b, 0.95f);
         } else if (armorFull) {
-            drawText(left + 9.0f * ui, top - 43.0f * ui, "FULL", 1.35f * ui,
+            right = "FULL";
+            rightPixel = 1.32f * ui;
+            rightW = measureText(right, rightPixel);
+            rightX = left + cardW - 10.0f * ui - rightW;
+            drawText(rightX, top - 16.0f * ui, right, rightPixel,
                      0.55f, 0.55f, 0.48f, 0.90f);
         } else {
-            std::string price = "$" + std::to_string(prices[i]);
-            drawText(left + 9.0f * ui, top - 43.0f * ui, price, 1.35f * ui,
+            bool affordable = money >= prices[i];
+            drawText(rightX, top - 16.0f * ui, right, rightPixel,
                      affordable ? 0.92f : 0.78f,
                      affordable ? 0.78f : 0.30f,
                      affordable ? 0.32f : 0.26f, 0.94f);
@@ -1440,16 +1459,16 @@ void GameHUD::drawBuyMenu(float ui) {
 
     glColor4f(0.62f, 0.58f, 0.40f, 0.38f);
     glBegin(GL_QUADS);
-    glVertex2f(px + 28.0f * ui, py + 54.0f * ui);
-    glVertex2f(px + panelW - 28.0f * ui, py + 54.0f * ui);
-    glVertex2f(px + panelW - 28.0f * ui, py + 55.0f * ui);
-    glVertex2f(px + 28.0f * ui, py + 55.0f * ui);
+    glVertex2f(px + 28.0f * ui, py + 44.0f * ui);
+    glVertex2f(px + panelW - 28.0f * ui, py + 44.0f * ui);
+    glVertex2f(px + panelW - 28.0f * ui, py + 45.0f * ui);
+    glVertex2f(px + 28.0f * ui, py + 45.0f * ui);
     glEnd();
 
-    std::string footer = "CLICK OR 1-9 TO BUY     B / ESC CLOSE";
+    std::string footer = "CLICK OR 1-9 / 0 TO BUY     B / ESC CLOSE";
     float footerPixel = 1.45f * ui;
     float footerW = measureText(footer, footerPixel);
-    drawText(cx - footerW * 0.5f, py + 28.0f * ui, footer, footerPixel,
+    drawText(cx - footerW * 0.5f, py + 20.0f * ui, footer, footerPixel,
              0.66f, 0.65f, 0.56f, 0.82f);
 }
 

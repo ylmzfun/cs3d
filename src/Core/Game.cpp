@@ -1034,10 +1034,10 @@ void Game::updateBuyMenuInput() {
     }
     _buyMouseWasDown = mouseNow;
 
-    int keys[9] = {GLFW_KEY_1, GLFW_KEY_2, GLFW_KEY_3, GLFW_KEY_4,
-                   GLFW_KEY_5, GLFW_KEY_6, GLFW_KEY_7, GLFW_KEY_8,
-                   GLFW_KEY_9};
-    for (int i = 0; i < 9; i++) {
+    int keys[10] = {GLFW_KEY_1, GLFW_KEY_2, GLFW_KEY_3, GLFW_KEY_4,
+                    GLFW_KEY_5, GLFW_KEY_6, GLFW_KEY_7, GLFW_KEY_8,
+                    GLFW_KEY_9, GLFW_KEY_0};
+    for (int i = 0; i < 10; i++) {
         bool down = glfwGetKey(window, keys[i]) == GLFW_PRESS;
         if (down && !_buyChoiceDown[i]) buyItem(i);
         _buyChoiceDown[i] = down;
@@ -1046,8 +1046,8 @@ void Game::updateBuyMenuInput() {
 }
 
 bool Game::buyItem(int item) {
-    static const int costs[9] = {650, 300, 200, 300, 2700, 1800, 4750, 1500, 3100};
-    if (item < 0 || item >= 9 || _money < costs[item]) return false;
+    static const int costs[10] = {650, 300, 200, 300, 2700, 1800, 4750, 1500, 3100, 700};
+    if (item < 0 || item >= 10 || _money < costs[item]) return false;
 
     if (item == 0) {
         if (!_player || _player->getArmor() >= 100) return false;
@@ -1058,6 +1058,8 @@ bool Game::buyItem(int item) {
         _flashCount++;
     } else if (item == 3) {
         _smokeCount++;
+    } else if (item == 9) {
+        if (!_weaponSys || !_weaponSys->buySidearm(6)) return false;
     } else {
         if (!_weaponSys || !_weaponSys->buyPrimary(item - 3)) return false;
     }
