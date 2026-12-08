@@ -1805,6 +1805,27 @@ void Game::throwGrenadeProjectile(GrenadeType type) {
     _grenadeProjectiles.push_back(g);
 }
 
+void Game::throwEnemyGrenade(const glm::vec3& from, const glm::vec3& target,
+                             EnemyAI* owner) {
+    glm::vec3 flat = target - from;
+    flat.y = 0.0f;
+    float dist = glm::length(flat);
+    if (dist < 2.0f || dist > 24.0f) return;
+
+    float flight = std::clamp(dist / 8.0f, 0.9f, 1.6f);
+    glm::vec3 jitter(static_cast<float>(rand() % 200 - 100) / 100.0f, 0.0f,
+                     static_cast<float>(rand() % 200 - 100) / 100.0f);
+    GrenadeProjectile g;
+    g.position = from + glm::vec3(0.0f, 1.45f, 0.0f);
+    g.velocity = (flat + jitter) / flight;
+    g.velocity.y = 10.0f * flight - 1.45f / flight;
+    g.fuse = flight + 2.0f;
+    g.type = GrenadeType::Frag;
+    g.owner = owner;
+    _grenadeProjectiles.push_back(g);
+    if (auto* audio = getAudio()) audio->play(SoundId::GrenadeThrow, 0.5f);
+}
+
 bool Game::grenadeBlocked(const glm::vec3& pos) const {
     const float r = 0.13f;
     for (const auto& wall : _walls) {
@@ -1849,7 +1870,7 @@ void Game::updateGrenades(float delta) {
         if (g.fuse <= 0.0f) {
             if (g.type == GrenadeType::Flash) detonateFlash(g.position);
             else if (g.type == GrenadeType::Smoke) detonateSmoke(g.position);
-            else explodeGrenade(g.position);
+            else explodeGrenade(g.position, true, g.owner == nullptr, g.owner);
             _grenadeProjectiles.erase(_grenadeProjectiles.begin() + i);
         } else {
             i++;
@@ -1975,7 +1996,8 @@ bool Game::smokeBlocksSight(const glm::vec3& from, const glm::vec3& to) const {
     return false;
 }
 
-void Game::explodeGrenade(const glm::vec3& pos, bool hurtPlayer) {
+void Game::explodeGrenade(const glm::vec3& pos, bool hurtPlayer,
+                          bool creditKill, EnemyAI* owner) {
     auto* player = _player;
     if (auto* audio = getAudio()) audio->play(SoundId::Explosion, 1.0f);
 
@@ -1992,15 +2014,17 @@ void Game::explodeGrenade(const glm::vec3& pos, bool hurtPlayer) {
     };
 
     for (auto* enemy : _enemies) {
-        if (enemy->isDead()) continue;
+        if (enemy->isDead() || enemy == owner) continue;
         glm::vec3 eye = enemy->getEyePosition();
         float dist = glm::length(eye - pos);
         if (dist > 8.0f || blockedByWall(eye)) continue;
 
         int damage = std::max(8, static_cast<int>(120.0f * (1.0f - dist / 8.0f)));
         bool killed = enemy->takeDamage(damage, false);
-        onHit(false, killed);
-        if (killed) addKill("FRAG", false);
+        if (creditKill) {
+            onHit(false, killed);
+            if (killed) addKill("FRAG", false);
+        }
         enemy->alert(pos);
     }
 

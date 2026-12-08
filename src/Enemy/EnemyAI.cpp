@@ -37,6 +37,7 @@ EnemyAI::EnemyAI(Game* game, const glm::vec3& spawnPos, int index, EnemyType typ
     _angle = static_cast<float>(rand() % 360);
     _reactionDelay = 0.28f + static_cast<float>(rand() % 25) / 100.0f;
     _strafeDir = (rand() % 2 == 0) ? -1 : 1;
+    _grenadeCooldown = 4.0f + static_cast<float>(rand() % 5);
 
     float healthScale = _game->getDifficultyHealthScale();
     _health = std::max(1, static_cast<int>(std::round(100.0f * healthScale)));
@@ -143,6 +144,7 @@ void EnemyAI::update(float delta) {
     _blindTimer = std::max(0.0f, _blindTimer - delta);
     _muzzleFlash -= delta;
     _gunKick *= expf(-14.0f * delta);
+    _grenadeCooldown = std::max(0.0f, _grenadeCooldown - delta);
     _knockbackDir *= expf(-9.0f * delta);
     if (glm::length(_knockbackDir) < 0.01f) _knockbackDir = glm::vec3(0);
 
@@ -211,6 +213,18 @@ void EnemyAI::update(float delta) {
     if (visible) {
         _lastKnownPos = player->getPosition();
         _hasLastKnown = true;
+    }
+
+    // Grenade carriers lob a frag at the last known position when the player
+    // breaks line of sight, flushing them out of cover.
+    if ((_type == EnemyType::Rifleman || _type == EnemyType::Shotgunner) &&
+        !visible && _hasLastKnown && _grenadeCooldown <= 0.0f &&
+        (_state == EnemyState::Chase || _state == EnemyState::Attack)) {
+        float gap = glm::length(_lastKnownPos - _position);
+        if (gap > 4.0f && gap < 19.0f) {
+            _game->throwEnemyGrenade(_position, _lastKnownPos, this);
+            _grenadeCooldown = 9.0f + static_cast<float>(rand() % 6);
+        }
     }
     if (_type == EnemyType::Sniper && _state == EnemyState::Attack && visible) {
         float untilShot = _attackCooldown - _attackTimer;

@@ -83,6 +83,7 @@ private:
     float _flashTimer = 0.0f;
     float _muzzleFlash = 0.0f;
     float _aimGlint = 0.0f;
+    float _grenadeCooldown = 0.0f;
     float _deadTimer = 0.0f;
     float _gunKick = 0.0f;
     float _strafeTimer = 0.0f;

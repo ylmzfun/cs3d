@@ -79,6 +79,7 @@ struct GrenadeProjectile {
     float fuse = 2.2f;
     float spin = 0.0f;
     GrenadeType type = GrenadeType::Frag;
+    EnemyAI* owner = nullptr;
 };
 
 struct SmokeCloud {
@@ -204,6 +205,8 @@ public:
     void throwGrenade();
     void throwFlashbang();
     void throwSmoke();
+    void throwEnemyGrenade(const glm::vec3& from, const glm::vec3& target,
+                           EnemyAI* owner = nullptr);
     int getGrenadeCount() const { return _grenadeCount; }
     int getFlashCount() const { return _flashCount; }
     int getSmokeCount() const { return _smokeCount; }
@@ -291,7 +294,8 @@ private:
     void updateEffects(float delta);
     void updateGrenades(float delta);
     void throwGrenadeProjectile(GrenadeType type);
-    void explodeGrenade(const glm::vec3& pos, bool hurtPlayer = true);
+    void explodeGrenade(const glm::vec3& pos, bool hurtPlayer = true,
+                        bool creditKill = true, EnemyAI* owner = nullptr);
     void detonateFlash(const glm::vec3& pos);
     void detonateSmoke(const glm::vec3& pos);
     void renderSmoke();
