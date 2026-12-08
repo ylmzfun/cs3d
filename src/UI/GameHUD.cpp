@@ -1878,7 +1878,7 @@ void GameHUD::drawRoundBanner(float ui) {
     float cx = w / 2.0f;
     float cy = h / 2.0f;
 
-    float bandH = 64.0f * ui;
+    float bandH = 84.0f * ui;
     glColor4f(0.03f, 0.03f, 0.025f, 0.55f);
     glBegin(GL_QUADS);
     glVertex2f(0, cy - bandH * 0.5f);
@@ -1906,4 +1906,17 @@ void GameHUD::drawRoundBanner(float ui) {
     float nextW = measureText(next, nextPixel);
     drawText(cx - nextW * 0.5f, cy - 26.0f * ui, next, nextPixel,
              0.88f, 0.86f, 0.80f, 0.85f);
+
+    int reward = _game->getLastRoundReward();
+    if (reward > 0) {
+        std::string rewardLine = "ROUND REWARD +$" + std::to_string(reward);
+        if (lost && _game->getLossStreak() > 1) {
+            rewardLine += "   LOSING STREAK x" +
+                          std::to_string(_game->getLossStreak());
+        }
+        float rewardPixel = 1.5f * ui;
+        float rewardW = measureText(rewardLine, rewardPixel);
+        drawText(cx - rewardW * 0.5f, cy - 46.0f * ui, rewardLine, rewardPixel,
+                 0.58f, 0.90f, 0.50f, 0.90f);
+    }
 }

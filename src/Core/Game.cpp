@@ -490,6 +490,8 @@ void Game::init() {
     _money = 1000;
     _moneyPopupTimer = 0.0f;
     _moneyPopupAmount = 0;
+    _lastRoundReward = 0;
+    _lossStreak = 0;
     _buyMenuOpen = false;
     _buyMenuHover = -1;
     _buyKeyWasDown = false;
@@ -844,6 +846,8 @@ void Game::startMatch() {
     _money = 1000;
     _moneyPopupTimer = 0.0f;
     _moneyPopupAmount = 0;
+    _lastRoundReward = 0;
+    _lossStreak = 0;
     _buyMenuOpen = false;
     _buyMenuHover = -1;
     _buyKeyWasDown = false;
@@ -1018,9 +1022,20 @@ bool Game::buyItem(int item) {
 void Game::awardRound(bool won) {
     if (_roundRewardGranted) return;
     _roundRewardGranted = true;
-    _money += won ? 3000 : 1400;
+
+    int reward = 0;
+    if (won) {
+        reward = 3000;
+        _lossStreak = 0;
+    } else {
+        static const int lossRewards[5] = {1400, 1900, 2400, 2900, 3400};
+        _lossStreak = std::min(_lossStreak + 1, 5);
+        reward = lossRewards[_lossStreak - 1];
+    }
+    _money += reward;
+    _lastRoundReward = reward;
     _moneyPopupTimer = 2.4f;
-    _moneyPopupAmount = won ? 3000 : 1400;
+    _moneyPopupAmount = reward;
     setBuyMenuOpen(false);
 }
 

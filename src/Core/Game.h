@@ -213,6 +213,8 @@ public:
     int getMoney() const { return _money; }
     float getMoneyPopupTimer() const { return _moneyPopupTimer; }
     int getMoneyPopupAmount() const { return _moneyPopupAmount; }
+    int getLastRoundReward() const { return _lastRoundReward; }
+    int getLossStreak() const { return _lossStreak; }
     bool isBuyMenuOpen() const { return _buyMenuOpen; }
     bool isInBuyZone() const;
     bool isBombPlanted() const { return _bombPlanted; }
@@ -338,6 +340,8 @@ private:
     int _money = 1000;
     float _moneyPopupTimer = 0.0f;
     int _moneyPopupAmount = 0;
+    int _lastRoundReward = 0;
+    int _lossStreak = 0;
     bool _buyMenuOpen = false;
     int _buyMenuHover = -1;
     bool _buyKeyWasDown = false;
