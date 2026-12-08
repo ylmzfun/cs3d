@@ -605,6 +605,19 @@ void WeaponSystem::drawMuzzleFlash(float z) {
 void WeaponSystem::drawWeaponHands(int type) {
     Material sleeve = Materials::PlayerSleeve();
     Material glove = Materials::PlayerGlove();
+    glm::vec3 accent = _game->getAccentColor();
+
+    int outfit = _game->getSelectedOutfitIndex();
+    if (outfit == 1) {
+        sleeve.ambient = glm::vec3(0.14f, 0.10f, 0.06f);
+        sleeve.diffuse = glm::vec3(0.46f, 0.35f, 0.19f);
+    } else if (outfit == 2) {
+        sleeve.ambient = glm::vec3(0.09f, 0.13f, 0.16f);
+        sleeve.diffuse = glm::vec3(0.34f, 0.43f, 0.50f);
+    }
+    sleeve.diffuse = glm::mix(sleeve.diffuse, accent, 0.18f);
+    glove.ambient = glm::mix(glove.ambient, accent, 0.08f);
+    glove.diffuse = glm::mix(glove.diffuse, accent, 0.10f);
 
     if (type == 0) {
         // Pistol: right hand wrapped around the grip.
