@@ -42,6 +42,7 @@ WeaponSystem::WeaponSystem(Game* game) : _game(game) {
         {"NOVA",      8, 32, 22, 0.95f, 32.0f, false, 2.4f, 1.50f, 2.4f, 2.6f, 0.00f, 8, 2.6f},
         {"AWP",      10, 30, 115, 1.45f, 200.0f, false, 3.8f, 1.00f, 3.2f, 3.8f, 0.00f, 1, 2.9f},
         {"MP5",      30, 120, 27, 0.08f, 85.0f, true, 0.7f, 0.55f, 0.45f, 4.2f, 0.24f, 1, 2.4f},
+        {"M4A1",     30, 90, 31, 0.095f, 110.0f, true, 1.05f, 0.80f, 0.22f, 2.7f, 0.30f, 1, 2.1f},
     };
 
     _magAmmo.resize(_weapons.size());
@@ -133,7 +134,7 @@ void WeaponSystem::update(float delta) {
     // the window opens do not instantly fire, reload or switch weapons.
     static bool rPressed = false;
     static bool onePressed = false, twoPressed = false, threePressed = false,
-                fourPressed = false, fivePressed = false;
+                fourPressed = false, fivePressed = false, sixPressed = false;
     static bool qPress = false, ePress = false;
 
     if (!_inputsPrimed) {
@@ -143,6 +144,7 @@ void WeaponSystem::update(float delta) {
         threePressed = glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS;
         fourPressed = glfwGetKey(window, GLFW_KEY_4) == GLFW_PRESS;
         fivePressed = glfwGetKey(window, GLFW_KEY_5) == GLFW_PRESS;
+        sixPressed = glfwGetKey(window, GLFW_KEY_6) == GLFW_PRESS;
         qPress = glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS;
         ePress = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS;
         _mouseHeld = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
@@ -170,6 +172,7 @@ void WeaponSystem::update(float delta) {
     checkKey(GLFW_KEY_3, threePressed, 2);
     checkKey(GLFW_KEY_4, fourPressed, 3);
     checkKey(GLFW_KEY_5, fivePressed, 4);
+    checkKey(GLFW_KEY_6, sixPressed, 5);
 
     // AWP optic
     bool canScope = _currentWeapon == 3 && !_reloading && player && !player->isDead();
@@ -536,6 +539,7 @@ void WeaponSystem::renderViewModel() {
         case 2: drawShotgun(); break;
         case 3: drawAWP(); break;
         case 4: drawSMG(); break;
+        case 5: drawCarbine(); break;
     }
 
     if (_smokeTimer > 0.0f) {
@@ -548,6 +552,7 @@ void WeaponSystem::renderViewModel() {
             case 2: muzzleZ = -0.555f; break;
             case 3: muzzleZ = -0.650f; break;
             case 4: muzzleZ = -0.480f; break;
+            case 5: muzzleZ = -0.545f; break;
         }
 
         glDisable(GL_LIGHTING);
@@ -698,6 +703,50 @@ void WeaponSystem::drawPistol() {
 
     drawWeaponHands(0);
     drawMuzzleFlash(-0.265f);
+}
+
+// ---- Carbine: flat-top black polymer rifle ----
+void WeaponSystem::drawCarbine() {
+    Material metal = Materials::GunMetal();
+    Material worn = Materials::GunMetalWorn();
+    Material polymer = Materials::GunMetalWorn();
+    polymer.ambient = glm::vec3(0.018f, 0.020f, 0.022f);
+    polymer.diffuse = glm::vec3(0.080f, 0.085f, 0.090f);
+
+    // Upper/lower receiver with flat top
+    MeshBuilder::drawBox(glm::vec3(0, 0.050f, -0.10f), glm::vec3(0.048f, 0.078f, 0.30f), metal);
+    MeshBuilder::drawBox(glm::vec3(0, 0.010f, -0.075f), glm::vec3(0.042f, 0.040f, 0.18f), polymer);
+    // Free-float handguard and barrel
+    MeshBuilder::drawBox(glm::vec3(0, 0.048f, -0.315f), glm::vec3(0.044f, 0.058f, 0.22f), polymer);
+    MeshBuilder::drawBox(glm::vec3(0, 0.055f, -0.475f), glm::vec3(0.022f, 0.022f, 0.14f), worn);
+    MeshBuilder::drawBox(glm::vec3(0, 0.055f, -0.555f), glm::vec3(0.028f, 0.028f, 0.035f), metal);
+
+    // Carry handle / optic rail
+    MeshBuilder::drawBox(glm::vec3(0, 0.098f, -0.115f), glm::vec3(0.020f, 0.016f, 0.20f), metal);
+    MeshBuilder::drawBox(glm::vec3(0, 0.116f, -0.145f), glm::vec3(0.026f, 0.026f, 0.07f), polymer);
+
+    // Straight magazine
+    glPushMatrix();
+    glTranslatef(0, -0.035f, -0.095f);
+    glRotatef(-4.0f, 1, 0, 0);
+    MeshBuilder::drawBox(glm::vec3(0, -0.085f, 0), glm::vec3(0.034f, 0.17f, 0.065f), polymer);
+    glPopMatrix();
+
+    // Pistol grip and collapsible stock
+    glPushMatrix();
+    glTranslatef(0, -0.045f, 0.035f);
+    glRotatef(-18.0f, 1, 0, 0);
+    MeshBuilder::drawBox(glm::vec3(0, -0.06f, 0), glm::vec3(0.034f, 0.13f, 0.055f), polymer);
+    glPopMatrix();
+    MeshBuilder::drawBox(glm::vec3(0, 0.030f, 0.16f), glm::vec3(0.034f, 0.058f, 0.16f), polymer);
+    MeshBuilder::drawBox(glm::vec3(0, 0.008f, 0.245f), glm::vec3(0.040f, 0.075f, 0.03f), metal);
+
+    // Flip-up sights
+    MeshBuilder::drawBox(glm::vec3(0, 0.112f, -0.470f), glm::vec3(0.006f, 0.020f, 0.010f), metal);
+    MeshBuilder::drawBox(glm::vec3(0, 0.112f, -0.070f), glm::vec3(0.016f, 0.018f, 0.010f), metal);
+
+    drawWeaponHands(1);
+    drawMuzzleFlash(-0.545f);
 }
 
 // ---- Rifle: wooden-furniture assault rifle ----

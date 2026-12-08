@@ -77,6 +77,7 @@ private:
     bool performShot();
     void drawPistol();
     void drawRifle();
+    void drawCarbine();
     void drawSMG();
     void drawShotgun();
     void drawAWP();

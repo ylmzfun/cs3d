@@ -1301,16 +1301,24 @@ int GameHUD::hitTestBuyMenu(float x, float y) const {
     float py = h / 2.0f - panelH * 0.5f;
     if (x < px || x > px + panelW || y < py || y > py + panelH) return -1;
 
-    float rowPixel = 1.65f * ui;
-    float rowH = 27.0f * ui;
-    float rowTop = py + panelH - 112.0f * ui;
-    for (int i = 0; i < 8; i++) {
-        float center = rowTop - i * rowH + rowPixel * 3.5f;
-        if (y >= center - rowH * 0.5f && y <= center + rowH * 0.5f) {
-            return i;
-        }
-    }
-    return -1;
+    float margin = 30.0f * ui;
+    float gap = 10.0f * ui;
+    float cardW = (panelW - margin * 2.0f - gap * 2.0f) / 3.0f;
+    float cardH = 56.0f * ui;
+    float gridTop = py + panelH - 100.0f * ui;
+    float gridLeft = px + margin;
+
+    float gx = x - gridLeft;
+    float gy = gridTop - y;
+    if (gx < 0.0f || gy < 0.0f) return -1;
+    float strideX = cardW + gap;
+    float strideY = cardH + gap;
+    int col = static_cast<int>(gx / strideX);
+    int row = static_cast<int>(gy / strideY);
+    if (col > 2 || row > 2) return -1;
+    if (gx - col * strideX > cardW || gy - row * strideY > cardH) return -1;
+    int index = row * 3 + col;
+    return index < 9 ? index : -1;
 }
 
 void GameHUD::drawBuyMenu(float ui) {
@@ -1354,59 +1362,70 @@ void GameHUD::drawBuyMenu(float ui) {
     drawText(cx - subW * 0.5f, py + panelH - 68.0f * ui, sub, subPixel,
              0.72f, 0.72f, 0.62f, 0.88f);
 
-    const char* labels[8] = {
-        "1  KEVLAR 100", "2  FRAG GRENADE", "3  FLASHBANG", "4  SMOKE GRENADE",
-        "5  AK-47", "6  NOVA", "7  AWP", "8  MP5"
+    const char* labels[9] = {
+        "1  KEVLAR 100", "2  FRAG GRENADE", "3  FLASHBANG",
+        "4  SMOKE GRENADE", "5  AK-47", "6  NOVA",
+        "7  AWP", "8  MP5", "9  M4A1"
     };
-    const char* prices[8] = {"$650", "$300", "$200", "$300",
-                             "$2700", "$1800", "$4750", "$1500"};
-    float rowPixel = 1.65f * ui;
-    float rowH = 27.0f * ui;
-    float rowTop = py + panelH - 112.0f * ui;
-
+    static const int prices[9] = {650, 300, 200, 300, 2700, 1800, 4750, 1500, 3100};
+    float margin = 30.0f * ui;
+    float gap = 10.0f * ui;
+    float cardW = (panelW - margin * 2.0f - gap * 2.0f) / 3.0f;
+    float cardH = 56.0f * ui;
+    float gridTop = py + panelH - 100.0f * ui;
     int hover = _game->getBuyMenuHover();
-    if (hover >= 0 && hover < 8) {
-        float center = rowTop - hover * rowH + rowPixel * 3.5f;
-        float bottom = center - rowH * 0.5f;
-        float top = center + rowH * 0.5f;
-        glm::vec3 accent = _game->getAccentColor();
-        glColor4f(accent.r, accent.g, accent.b, 0.16f);
-        glBegin(GL_QUADS);
-        glVertex2f(px + 18.0f * ui, bottom);
-        glVertex2f(px + panelW - 18.0f * ui, bottom);
-        glVertex2f(px + panelW - 18.0f * ui, top);
-        glVertex2f(px + 18.0f * ui, top);
-        glEnd();
-        glColor4f(accent.r, accent.g, accent.b, 0.85f);
-        glBegin(GL_QUADS);
-        glVertex2f(px + 18.0f * ui, bottom + 3.0f * ui);
-        glVertex2f(px + 23.0f * ui, bottom + 3.0f * ui);
-        glVertex2f(px + 23.0f * ui, top - 3.0f * ui);
-        glVertex2f(px + 18.0f * ui, top - 3.0f * ui);
-        glEnd();
-    }
+    glm::vec3 accent = _game->getAccentColor();
+    int money = _game->getMoney();
 
-    for (int i = 0; i < 8; i++) {
-        float y = rowTop - i * rowH;
-        drawText(px + 34.0f * ui, y, labels[i], rowPixel,
-                 0.88f, 0.86f, 0.76f, 0.94f);
-        float priceW = measureText(prices[i], rowPixel);
-        drawText(px + panelW - 34.0f * ui - priceW, y, prices[i], rowPixel,
-                 0.90f, 0.76f, 0.30f, 0.94f);
+    for (int i = 0; i < 9; i++) {
+        int col = i % 3;
+        int row = i / 3;
+        float left = px + margin + col * (cardW + gap);
+        float top = gridTop - row * (cardH + gap);
+        float bottom = top - cardH;
+
+        glColor4f(0.10f, 0.11f, 0.095f, 0.55f);
+        glBegin(GL_QUADS);
+        glVertex2f(left, bottom); glVertex2f(left + cardW, bottom);
+        glVertex2f(left + cardW, top); glVertex2f(left, top);
+        glEnd();
+
+        if (i == hover) {
+            glColor4f(accent.r, accent.g, accent.b, 0.20f);
+            glBegin(GL_QUADS);
+            glVertex2f(left, bottom); glVertex2f(left + cardW, bottom);
+            glVertex2f(left + cardW, top); glVertex2f(left, top);
+            glEnd();
+            glColor4f(accent.r, accent.g, accent.b, 0.90f);
+            glLineWidth(1.6f * ui);
+            glBegin(GL_LINE_LOOP);
+            glVertex2f(left, bottom); glVertex2f(left + cardW, bottom);
+            glVertex2f(left + cardW, top); glVertex2f(left, top);
+            glEnd();
+        }
+
+        drawText(left + 9.0f * ui, top - 20.0f * ui, labels[i], 1.32f * ui,
+                 0.90f, 0.88f, 0.78f, 0.95f);
+        bool affordable = money >= prices[i];
+        std::string price = "$" + std::to_string(prices[i]);
+        drawText(left + 9.0f * ui, top - 43.0f * ui, price, 1.35f * ui,
+                 affordable ? 0.92f : 0.78f,
+                 affordable ? 0.78f : 0.30f,
+                 affordable ? 0.32f : 0.26f, 0.94f);
     }
 
     glColor4f(0.62f, 0.58f, 0.40f, 0.38f);
     glBegin(GL_QUADS);
-    glVertex2f(px + 28.0f * ui, py + 60.0f * ui);
-    glVertex2f(px + panelW - 28.0f * ui, py + 60.0f * ui);
-    glVertex2f(px + panelW - 28.0f * ui, py + 61.0f * ui);
-    glVertex2f(px + 28.0f * ui, py + 61.0f * ui);
+    glVertex2f(px + 28.0f * ui, py + 54.0f * ui);
+    glVertex2f(px + panelW - 28.0f * ui, py + 54.0f * ui);
+    glVertex2f(px + panelW - 28.0f * ui, py + 55.0f * ui);
+    glVertex2f(px + 28.0f * ui, py + 55.0f * ui);
     glEnd();
 
-    std::string footer = "CLICK OR 1-8 TO BUY     B / ESC CLOSE";
+    std::string footer = "CLICK OR 1-9 TO BUY     B / ESC CLOSE";
     float footerPixel = 1.45f * ui;
     float footerW = measureText(footer, footerPixel);
-    drawText(cx - footerW * 0.5f, py + 32.0f * ui, footer, footerPixel,
+    drawText(cx - footerW * 0.5f, py + 28.0f * ui, footer, footerPixel,
              0.66f, 0.65f, 0.56f, 0.82f);
 }
 
