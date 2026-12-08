@@ -314,7 +314,7 @@ void Audio::audioCallback(void* userData, AudioQueueRef queue,
 }
 
 void Audio::generateSamples() {
-    int count = static_cast<int>(SoundId::Smoke) + 1;
+    int count = static_cast<int>(SoundId::Count);
     _samples.clear();
     _samples.resize(count);
 
@@ -328,6 +328,10 @@ void Audio::generateSamples() {
         makeGunshot(0.32f, 72.0f, 0.85f, 15.0f, 1.2f);
     _samples[static_cast<int>(SoundId::AWP)] =
         makeGunshot(0.42f, 58.0f, 0.78f, 11.0f, 1.35f);
+    _samples[static_cast<int>(SoundId::RifleM4)] =
+        makeGunshot(0.21f, 152.0f, 0.62f, 20.0f, 0.95f);
+    _samples[static_cast<int>(SoundId::Deagle)] =
+        makeGunshot(0.30f, 96.0f, 0.86f, 14.0f, 1.30f);
     _samples[static_cast<int>(SoundId::EnemyShot)] =
         makeGunshot(0.20f, 135.0f, 0.50f, 24.0f, 0.75f);
 

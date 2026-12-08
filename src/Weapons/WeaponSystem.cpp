@@ -243,7 +243,8 @@ void WeaponSystem::fire() {
             case 2: sound = SoundId::Shotgun; break;
             case 3: sound = SoundId::AWP; break;
             case 4: sound = SoundId::SMG; break;
-            case 6: sound = SoundId::Pistol; break;
+            case 5: sound = SoundId::RifleM4; break;
+            case 6: sound = SoundId::Deagle; break;
         }
         audio->play(sound, 1.0f);
     }

@@ -28,7 +28,10 @@ enum class SoundId {
     Scope,
     BombBeep,
     Flash,
-    Smoke
+    Smoke,
+    RifleM4,
+    Deagle,
+    Count
 };
 
 class Audio {

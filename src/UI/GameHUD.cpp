@@ -517,6 +517,24 @@ void GameHUD::drawAmmo(float ui) {
     drawText(right - nameW, baseY + 44.0f * ui, ws->getWeaponName(), namePixel,
              0.82f, 0.82f, 0.78f, 0.85f);
 
+    // Available weapon slots, current one highlighted in the outfit accent.
+    float slotPixel = 1.25f * ui;
+    float slotX = right - nameW - 16.0f * ui;
+    glm::vec3 accent = _game->getAccentColor();
+    for (int i = 6; i >= 0; --i) {
+        if (!ws->isAvailable(i)) continue;
+        std::string key = (i == 0 || i == 6) ? "1" : std::to_string(i + 1);
+        float keyW = measureText(key, slotPixel);
+        slotX -= keyW;
+        bool current = ws->getWeaponIndex() == i;
+        drawText(slotX, baseY + 46.0f * ui, key, slotPixel,
+                 current ? accent.r : 0.52f,
+                 current ? accent.g : 0.52f,
+                 current ? accent.b : 0.50f,
+                 current ? 0.95f : 0.62f);
+        slotX -= 10.0f * ui;
+    }
+
     std::string frag = "G FRAG " + std::to_string(_game->getGrenadeCount()) +
                        "   H FLASH " + std::to_string(_game->getFlashCount());
     float fragPixel = 1.55f * ui;
