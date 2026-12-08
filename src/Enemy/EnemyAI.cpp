@@ -61,6 +61,29 @@ EnemyAI::EnemyAI(Game* game, const glm::vec3& spawnPos, int index, EnemyType typ
         _attackDamage *= 0.8f;
         _attackCooldown *= 0.85f;
         _scale = 0.93f;
+        _preferredRange = 7.0f;
+    } else if (_type == EnemyType::Sniper) {
+        _health = std::max(1, static_cast<int>(std::round(_health * 0.85f)));
+        _maxHealth = _health;
+        _moveSpeed *= 0.90f;
+        _chaseSpeed *= 0.92f;
+        _attackRange = 34.0f;
+        _preferredRange = 20.0f;
+        _detectionRange = 48.0f;
+        _attackDamage *= 2.2f;
+        _attackCooldown = 1.55f;
+        _reactionDelay *= 1.15f;
+    } else if (_type == EnemyType::Shotgunner) {
+        _health = std::max(1, static_cast<int>(std::round(_health * 1.1f)));
+        _maxHealth = _health;
+        _moveSpeed *= 0.95f;
+        _chaseSpeed *= 0.98f;
+        _attackRange = 8.0f;
+        _preferredRange = 5.5f;
+        _detectionRange = 30.0f;
+        _attackDamage *= 1.55f;
+        _attackCooldown = 1.05f;
+        _scale = 1.02f;
     }
 
     findPatrolTarget();
@@ -215,7 +238,7 @@ void EnemyAI::update(float delta) {
             _reactionTimer += delta;
 
             float dist = glm::length(player->getPosition() - _position);
-            if (dist > 9.0f) {
+            if (dist > _preferredRange) {
                 updateMovement(delta);
             } else if (dist <= _attackRange) {
                 setState(EnemyState::Attack);
@@ -258,7 +281,7 @@ void EnemyAI::update(float delta) {
                 moveWithSliding(right * (_strafeDir * 1.9f * delta));
             }
 
-            if (dist > 7.0f) {
+            if (dist > _preferredRange) {
                 _bobTimer += delta;
                 updateMovement(delta);
             }
@@ -358,7 +381,15 @@ void EnemyAI::updateAttack(float delta) {
     glm::vec3 target = player->getPosition();
     float dist = glm::length(target - start);
 
-    float hitChance = std::clamp(0.82f - dist * 0.022f, 0.18f, 0.8f);
+    float hitChance;
+    if (_type == EnemyType::Sniper) {
+        hitChance = 0.74f - dist * 0.007f;
+    } else if (_type == EnemyType::Shotgunner) {
+        hitChance = 0.92f - dist * 0.065f;
+    } else {
+        hitChance = 0.82f - dist * 0.022f;
+    }
+    hitChance = std::clamp(hitChance, 0.12f, 0.9f);
     bool hit = (static_cast<float>(rand() % 1000) / 1000.0f) < hitChance;
 
     glm::vec3 end = target;
@@ -500,6 +531,16 @@ void EnemyAI::render() {
                          {0.10f, 0.10f, 0.08f}, 1.0f);
         vest = Material({0.08f, 0.09f, 0.10f}, {0.20f, 0.23f, 0.24f},
                         {0.06f, 0.07f, 0.07f}, 4.0f);
+    } else if (_type == EnemyType::Sniper) {
+        torso = Material({0.04f, 0.055f, 0.03f}, {0.16f, 0.22f, 0.11f},
+                         {0.05f, 0.06f, 0.04f}, 1.0f);
+        vest = Material({0.05f, 0.06f, 0.05f}, {0.14f, 0.17f, 0.14f},
+                        {0.04f, 0.05f, 0.04f}, 2.0f);
+    } else if (_type == EnemyType::Shotgunner) {
+        torso = Material({0.16f, 0.10f, 0.06f}, {0.38f, 0.26f, 0.16f},
+                         {0.06f, 0.04f, 0.03f}, 1.5f);
+        vest = Material({0.10f, 0.07f, 0.04f}, {0.30f, 0.22f, 0.12f},
+                        {0.06f, 0.04f, 0.02f}, 2.0f);
     }
 
     if (_flashTimer > 0) {
@@ -572,11 +613,29 @@ void EnemyAI::render() {
 
     // ---- Rifle held across the chest ----
     {
+        float barrelLen = 0.30f;
+        float barrelWidth = 0.035f;
+        float barrelZ = 0.32f;
+        float muzzleZ = 0.64f;
+        if (_type == EnemyType::Sniper) {
+            barrelLen = 0.56f;
+            barrelZ = 0.45f;
+            muzzleZ = 0.80f;
+        } else if (_type == EnemyType::Shotgunner) {
+            barrelLen = 0.22f;
+            barrelWidth = 0.055f;
+            barrelZ = 0.28f;
+            muzzleZ = 0.58f;
+        }
+
         float kick = _gunKick * 0.05f;
         glPushMatrix();
         glTranslatef(0.03f, 1.22f, 0.16f - kick);
         MeshBuilder::drawBox(glm::vec3(0, 0, 0.08f), glm::vec3(0.07f, 0.10f, 0.30f), Materials::GunMetal());
-        MeshBuilder::drawBox(glm::vec3(0, 0.02f, 0.32f), glm::vec3(0.035f, 0.035f, 0.30f), Materials::GunMetal());
+        MeshBuilder::drawBox(glm::vec3(0, 0.02f, barrelZ), glm::vec3(barrelWidth, barrelWidth, barrelLen), Materials::GunMetal());
+        if (_type == EnemyType::Sniper) {
+            MeshBuilder::drawBox(glm::vec3(0, 0.075f, 0.20f), glm::vec3(0.03f, 0.03f, 0.11f), Materials::GunMetalWorn());
+        }
         MeshBuilder::drawBox(glm::vec3(0, 0.03f, 0.20f), glm::vec3(0.05f, 0.06f, 0.16f), Materials::WoodGrip());
         MeshBuilder::drawBox(glm::vec3(0, 0.01f, -0.10f), glm::vec3(0.05f, 0.075f, 0.14f), Materials::WoodGrip());
         glPushMatrix();
@@ -591,7 +650,7 @@ void EnemyAI::render() {
             glDisable(GL_LIGHTING);
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-            MeshBuilder::drawBoxFlat(glm::vec3(0.03f, 1.24f, 0.64f),
+            MeshBuilder::drawBoxFlat(glm::vec3(0.03f, 1.24f, muzzleZ),
                                      glm::vec3(0.10f, 0.10f, 0.14f),
                                      Color(1.0f, 0.75f, 0.25f, a));
             glDisable(GL_BLEND);

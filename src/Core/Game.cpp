@@ -888,6 +888,8 @@ void Game::resetActors() {
         EnemyType type = EnemyType::Rifleman;
         if (i == 0 || i == 5) type = EnemyType::Heavy;
         else if (i == 2 || i == 6) type = EnemyType::Scout;
+        else if (i == 1) type = EnemyType::Sniper;
+        else if (i == 3) type = EnemyType::Shotgunner;
         _enemies.push_back(new EnemyAI(this, _enemySpawns[i], i, type));
     }
 

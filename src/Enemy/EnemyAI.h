@@ -14,7 +14,9 @@ enum class EnemyState {
 enum class EnemyType {
     Rifleman,
     Heavy,
-    Scout
+    Scout,
+    Sniper,
+    Shotgunner
 };
 
 class EnemyAI {
@@ -60,6 +62,7 @@ private:
     float _moveSpeed = 2.2f;
     float _chaseSpeed = 4.3f;
     float _attackRange = 15.0f;
+    float _preferredRange = 8.0f;
     float _detectionRange = 38.0f;
     float _attackDamage = 9.0f;
     float _attackCooldown = 0.42f;
