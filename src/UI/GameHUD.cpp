@@ -1406,12 +1406,25 @@ void GameHUD::drawBuyMenu(float ui) {
 
         drawText(left + 9.0f * ui, top - 20.0f * ui, labels[i], 1.32f * ui,
                  0.90f, 0.88f, 0.78f, 0.95f);
+
         bool affordable = money >= prices[i];
-        std::string price = "$" + std::to_string(prices[i]);
-        drawText(left + 9.0f * ui, top - 43.0f * ui, price, 1.35f * ui,
-                 affordable ? 0.92f : 0.78f,
-                 affordable ? 0.78f : 0.30f,
-                 affordable ? 0.32f : 0.26f, 0.94f);
+        auto* ws = _game->getWeaponSystem();
+        auto* player = _game->getPlayer();
+        bool equipped = ws && i >= 4 && ws->getPrimaryIndex() == i - 3;
+        bool armorFull = i == 0 && player && player->getArmor() >= 100;
+        if (equipped) {
+            drawText(left + 9.0f * ui, top - 43.0f * ui, "EQUIPPED", 1.20f * ui,
+                     accent.r, accent.g, accent.b, 0.95f);
+        } else if (armorFull) {
+            drawText(left + 9.0f * ui, top - 43.0f * ui, "FULL", 1.35f * ui,
+                     0.55f, 0.55f, 0.48f, 0.90f);
+        } else {
+            std::string price = "$" + std::to_string(prices[i]);
+            drawText(left + 9.0f * ui, top - 43.0f * ui, price, 1.35f * ui,
+                     affordable ? 0.92f : 0.78f,
+                     affordable ? 0.78f : 0.30f,
+                     affordable ? 0.32f : 0.26f, 0.94f);
+        }
     }
 
     glColor4f(0.62f, 0.58f, 0.40f, 0.38f);

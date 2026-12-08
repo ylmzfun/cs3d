@@ -48,6 +48,7 @@ public:
     int getMaxAmmo() const { return _weapons[_currentWeapon].maxAmmo; }
     const std::string& getWeaponName() const { return _weapons[_currentWeapon].name; }
     int getWeaponIndex() const { return _currentWeapon; }
+    int getPrimaryIndex() const { return _primaryIndex; }
     int getWeaponCount() const { return static_cast<int>(_weapons.size()); }
     bool isReloading() const { return _reloading; }
     float getReloadProgress() const;
