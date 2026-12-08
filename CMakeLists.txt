@@ -42,8 +42,10 @@ set(GAME_SOURCES
     src/Weapons/WeaponSystem.cpp
     src/Enemy/EnemyAI.cpp
     src/UI/GameHUD.cpp
+    src/Audio/Audio.cpp
     src/Renderer/Renderer.cpp
     src/Renderer/MeshBuilder.cpp
+    src/Renderer/Texture.cpp
 )
 
 set(GAME_HEADERS
@@ -53,8 +55,10 @@ set(GAME_HEADERS
     src/Weapons/WeaponSystem.h
     src/Enemy/EnemyAI.h
     src/UI/GameHUD.h
+    src/Audio/Audio.h
     src/Renderer/Renderer.h
     src/Renderer/MeshBuilder.h
+    src/Renderer/Texture.h
 )
 
 add_executable(${APP_NAME} ${GAME_SOURCES} ${GAME_HEADERS})
@@ -69,6 +73,13 @@ target_link_libraries(${APP_NAME}
     ${COCOA_LIB}
     ${IOKIT_LIB}
 )
+
+if(APPLE)
+    target_link_libraries(${APP_NAME}
+        "-framework AudioToolbox"
+        "-framework CoreAudio"
+    )
+endif()
 
 # macOS specific
 if(APPLE)

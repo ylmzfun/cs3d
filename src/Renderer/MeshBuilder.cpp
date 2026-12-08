@@ -24,12 +24,16 @@ void MeshBuilder::drawQuad(const glm::vec3& v0, const glm::vec3& v1,
     glVertex3f(v3.x, v3.y, v3.z);
 }
 
-void MeshBuilder::drawQuadNormals(const glm::vec3& p0, const glm::vec3& p1,
-                                   const glm::vec3& p2, const glm::vec3& p3) {
-    glm::vec3 u = p1 - p0;
-    glm::vec3 v = p3 - p0;
-    glm::vec3 n = glm::normalize(glm::cross(u, v));
-    drawQuad(p0, p1, p2, p3, n);
+void MeshBuilder::drawQuadUV(const glm::vec3& v0, const glm::vec3& v1,
+                              const glm::vec3& v2, const glm::vec3& v3,
+                              const glm::vec3& normal,
+                              const glm::vec2& uv0, const glm::vec2& uv1,
+                              const glm::vec2& uv2, const glm::vec2& uv3) {
+    glNormal3f(normal.x, normal.y, normal.z);
+    glTexCoord2f(uv0.x, uv0.y); glVertex3f(v0.x, v0.y, v0.z);
+    glTexCoord2f(uv1.x, uv1.y); glVertex3f(v1.x, v1.y, v1.z);
+    glTexCoord2f(uv2.x, uv2.y); glVertex3f(v2.x, v2.y, v2.z);
+    glTexCoord2f(uv3.x, uv3.y); glVertex3f(v3.x, v3.y, v3.z);
 }
 
 // ============================================================
@@ -45,16 +49,25 @@ void MeshBuilder::drawBox(const glm::vec3& pos, const glm::vec3& size, const Mat
     glBegin(GL_QUADS);
 
     auto v = [&](float x, float y, float z) { return p + glm::vec3(x, y, z); };
+    float s = mat.textureScale;
+    float ux = size.x * s, uy = size.y * s, uz = size.z * s;
 
-    drawQuad(v(-hw,-hh, hd), v(-hw, hh, hd), v( hw, hh, hd), v( hw,-hh, hd), glm::vec3(0,0,1));
-    drawQuad(v( hw,-hh,-hd), v( hw, hh,-hd), v(-hw, hh,-hd), v(-hw,-hh,-hd), glm::vec3(0,0,-1));
-    drawQuad(v(-hw, hh, hd), v(-hw, hh,-hd), v( hw, hh,-hd), v( hw, hh, hd), glm::vec3(0,1,0));
-    drawQuad(v(-hw,-hh,-hd), v(-hw,-hh, hd), v( hw,-hh, hd), v( hw,-hh,-hd), glm::vec3(0,-1,0));
-    drawQuad(v( hw,-hh, hd), v( hw, hh, hd), v( hw, hh,-hd), v( hw,-hh,-hd), glm::vec3(1,0,0));
-    drawQuad(v(-hw,-hh,-hd), v(-hw, hh,-hd), v(-hw, hh, hd), v(-hw,-hh, hd), glm::vec3(-1,0,0));
+    drawQuadUV(v(-hw,-hh, hd), v(-hw, hh, hd), v( hw, hh, hd), v( hw,-hh, hd), glm::vec3(0,0,1),
+               glm::vec2(0,0), glm::vec2(0,uy), glm::vec2(ux,uy), glm::vec2(ux,0));
+    drawQuadUV(v( hw,-hh,-hd), v( hw, hh,-hd), v(-hw, hh,-hd), v(-hw,-hh,-hd), glm::vec3(0,0,-1),
+               glm::vec2(0,0), glm::vec2(0,uy), glm::vec2(ux,uy), glm::vec2(ux,0));
+    drawQuadUV(v(-hw, hh, hd), v(-hw, hh,-hd), v( hw, hh,-hd), v( hw, hh, hd), glm::vec3(0,1,0),
+               glm::vec2(0,0), glm::vec2(0,uz), glm::vec2(ux,uz), glm::vec2(ux,0));
+    drawQuadUV(v(-hw,-hh,-hd), v(-hw,-hh, hd), v( hw,-hh, hd), v( hw,-hh,-hd), glm::vec3(0,-1,0),
+               glm::vec2(0,0), glm::vec2(0,uz), glm::vec2(ux,uz), glm::vec2(ux,0));
+    drawQuadUV(v( hw,-hh, hd), v( hw, hh, hd), v( hw, hh,-hd), v( hw,-hh,-hd), glm::vec3(1,0,0),
+               glm::vec2(0,0), glm::vec2(0,uy), glm::vec2(uz,uy), glm::vec2(uz,0));
+    drawQuadUV(v(-hw,-hh,-hd), v(-hw, hh,-hd), v(-hw, hh, hd), v(-hw,-hh, hd), glm::vec3(-1,0,0),
+               glm::vec2(0,0), glm::vec2(0,uy), glm::vec2(uz,uy), glm::vec2(uz,0));
 
     glEnd();
     glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
 }
 
 void MeshBuilder::drawPlane(const glm::vec3& pos, float width, float depth, const Material& mat) {
@@ -65,12 +78,13 @@ void MeshBuilder::drawPlane(const glm::vec3& pos, float width, float depth, cons
     applyMaterial(mat);
     glBegin(GL_QUADS);
     glNormal3f(0, 1, 0);
-    glVertex3f(p.x - hw, p.y, p.z - hd);
-    glVertex3f(p.x + hw, p.y, p.z - hd);
-    glVertex3f(p.x + hw, p.y, p.z + hd);
-    glVertex3f(p.x - hw, p.y, p.z + hd);
+    glTexCoord2f(0, 0); glVertex3f(p.x - hw, p.y, p.z - hd);
+    glTexCoord2f(width * mat.textureScale, 0); glVertex3f(p.x + hw, p.y, p.z - hd);
+    glTexCoord2f(width * mat.textureScale, depth * mat.textureScale); glVertex3f(p.x + hw, p.y, p.z + hd);
+    glTexCoord2f(0, depth * mat.textureScale); glVertex3f(p.x - hw, p.y, p.z + hd);
     glEnd();
     glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
 }
 
 void MeshBuilder::drawCylinder(const glm::vec3& pos, float radius, float height,
@@ -94,10 +108,20 @@ void MeshBuilder::drawCylinder(const glm::vec3& pos, float radius, float height,
         glm::vec3 v2(p.x + x1, p.y + halfH, p.z + z1);
         glm::vec3 v3(p.x + x1, p.y - halfH, p.z + z1);
 
+        float u0 = 2.0f * M_PI * radius * mat.textureScale * i / segments;
+        float u1 = 2.0f * M_PI * radius * mat.textureScale * (i + 1) / segments;
+        float vv = height * mat.textureScale;
+
         glm::vec3 n(cosf((a0 + a1) * 0.5f), 0, sinf((a0 + a1) * 0.5f));
-        drawQuad(v0, v1, v2, v3, n);
+        glNormal3f(n.x, n.y, n.z);
+        glTexCoord2f(u0, 0); glVertex3f(v0.x, v0.y, v0.z);
+        glTexCoord2f(u0, vv); glVertex3f(v1.x, v1.y, v1.z);
+        glTexCoord2f(u1, vv); glVertex3f(v2.x, v2.y, v2.z);
+        glTexCoord2f(u1, 0); glVertex3f(v3.x, v3.y, v3.z);
     }
     glEnd();
+
+    glDisable(GL_TEXTURE_2D);
 
     // Top cap
     glBegin(GL_TRIANGLE_FAN);
@@ -126,7 +150,7 @@ void MeshBuilder::drawBarrel(const glm::vec3& pos, float radius, float height,
                               const Material& bodyMat) {
     glm::vec3 p(pos);
     float hh = height * 0.5f;
-    float bulge = radius * 0.15f;
+    float bulge = radius * 0.12f;
     int segs = 16;
 
     glEnable(GL_LIGHTING);
@@ -154,14 +178,21 @@ void MeshBuilder::drawBarrel(const glm::vec3& pos, float radius, float height,
             glm::vec3 v2(p.x + cosf(a1) * r1, y1, p.z + sinf(a1) * r1);
             glm::vec3 v3(p.x + cosf(a1) * r0, y0, p.z + sinf(a1) * r0);
 
+            float u0 = 2.0f * M_PI * radius * bodyMat.textureScale * i / segs;
+            float u1 = 2.0f * M_PI * radius * bodyMat.textureScale * (i + 1) / segs;
+            float uv0 = height * bodyMat.textureScale * t0;
+            float uv1 = height * bodyMat.textureScale * t1;
+
             glm::vec3 n(cosf((a0 + a1) * 0.5f), 0, sinf((a0 + a1) * 0.5f));
-            drawQuad(v0, v1, v2, v3, n);
+            drawQuadUV(v0, v1, v2, v3, n,
+                       glm::vec2(u0, uv0), glm::vec2(u0, uv1),
+                       glm::vec2(u1, uv1), glm::vec2(u1, uv0));
         }
     }
     glEnd();
 
     // Top/bottom rings
-    Material ringMat({0.05f,0.05f,0.05f}, {0.30f,0.30f,0.32f}, {0.5f,0.5f,0.5f}, 32.0f);
+    Material ringMat({0.05f,0.05f,0.05f}, {0.22f,0.22f,0.21f}, {0.35f,0.35f,0.34f}, 32.0f);
     applyMaterial(ringMat);
 
     for (int cap = 0; cap < 2; cap++) {
@@ -183,12 +214,36 @@ void MeshBuilder::drawBarrel(const glm::vec3& pos, float radius, float height,
 
 void MeshBuilder::drawBevelBox(const glm::vec3& pos, const glm::vec3& size,
                                 float bevel, const Material& mat) {
-    // Beveled box = main box + 12 bevel edges (simplified: just reduce size)
-    // For simplicity, draw main box slightly smaller
     float bw = bevel * 2.0f;
     glm::vec3 innerSize(size.x - bw, size.y - bw, size.z - bw);
     if (innerSize.x > 0 && innerSize.y > 0 && innerSize.z > 0) {
         drawBox(pos, innerSize, mat);
+    }
+}
+
+void MeshBuilder::drawCrate(const glm::vec3& center, float size,
+                             const Material& body, const Material& frame) {
+    drawBox(center, glm::vec3(size), body);
+
+    const float half = size * 0.5f;
+    const float beam = size * 0.075f;
+    const float inset = half - beam * 0.45f;
+
+    // Corner posts
+    for (int sx = -1; sx <= 1; sx += 2) {
+        for (int sz = -1; sz <= 1; sz += 2) {
+            drawBox(center + glm::vec3(sx * inset, 0, sz * inset),
+                    glm::vec3(beam, size, beam), frame);
+        }
+    }
+
+    // Horizontal rails on all four faces
+    for (int sy = -1; sy <= 1; sy += 2) {
+        float y = sy * (half - beam * 0.55f);
+        drawBox(center + glm::vec3(0, y, inset), glm::vec3(size, beam, beam), frame);
+        drawBox(center + glm::vec3(0, y, -inset), glm::vec3(size, beam, beam), frame);
+        drawBox(center + glm::vec3(inset, y, 0), glm::vec3(beam, beam, size), frame);
+        drawBox(center + glm::vec3(-inset, y, 0), glm::vec3(beam, beam, size), frame);
     }
 }
 
@@ -201,6 +256,7 @@ void MeshBuilder::drawBoxFlat(const glm::vec3& pos, const glm::vec3& size, const
     glm::vec3 p(pos);
 
     glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
     glBegin(GL_QUADS);
     glColor4f(color.r, color.g, color.b, color.a);
 
@@ -221,6 +277,7 @@ void MeshBuilder::drawPlaneFlat(const glm::vec3& pos, float width, float depth, 
     glm::vec3 p(pos);
 
     glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
     glBegin(GL_QUADS);
     glColor4f(color.r, color.g, color.b, color.a);
     glNormal3f(0, 1, 0);
@@ -242,6 +299,7 @@ void MeshBuilder::drawWireBox(const glm::vec3& pos, const glm::vec3& size, const
     };
 
     glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
     glBegin(GL_LINES);
     glColor4f(color.r, color.g, color.b, color.a);
     for (int f = 0; f < 2; f++) {
@@ -256,6 +314,52 @@ void MeshBuilder::drawWireBox(const glm::vec3& pos, const glm::vec3& size, const
         glVertex3fv(&c[i + 4].x);
     }
     glEnd();
+}
+
+void MeshBuilder::drawBillboardQuad(const glm::vec3& center, const glm::vec3& right,
+                                     const glm::vec3& up, float width, float height,
+                                     const Color& color) {
+    glm::vec3 r = right * (width * 0.5f);
+    glm::vec3 u = up * (height * 0.5f);
+
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glBegin(GL_QUADS);
+    glColor4f(color.r, color.g, color.b, color.a);
+    glVertex3f(center.x - r.x - u.x, center.y - r.y - u.y, center.z - r.z - u.z);
+    glVertex3f(center.x + r.x - u.x, center.y + r.y - u.y, center.z + r.z - u.z);
+    glVertex3f(center.x + r.x + u.x, center.y + r.y + u.y, center.z + r.z + u.z);
+    glVertex3f(center.x - r.x + u.x, center.y - r.y + u.y, center.z - r.z + u.z);
+    glEnd();
+}
+
+void MeshBuilder::drawDecal(const glm::vec3& pos, const glm::vec3& normal, float size,
+                             const Color& outer, const Color& inner) {
+    glm::vec3 ref(0, 1, 0);
+    if (fabsf(glm::dot(normal, ref)) > 0.95f) ref = glm::vec3(1, 0, 0);
+    glm::vec3 tangent = glm::normalize(glm::cross(ref, normal));
+    glm::vec3 bitangent = glm::normalize(glm::cross(normal, tangent));
+
+    glm::vec3 base = pos + normal * 0.012f;
+    float hs = size * 0.5f;
+
+    auto quad = [&](float s, const Color& c, float offset) {
+        glm::vec3 p = base + normal * offset;
+        glm::vec3 t = tangent * s;
+        glm::vec3 b = bitangent * s;
+        glColor4f(c.r, c.g, c.b, c.a);
+        glBegin(GL_QUADS);
+        glVertex3f(p.x - t.x - b.x, p.y - t.y - b.y, p.z - t.z - b.z);
+        glVertex3f(p.x + t.x - b.x, p.y + t.y - b.y, p.z + t.z - b.z);
+        glVertex3f(p.x + t.x + b.x, p.y + t.y + b.y, p.z + t.z + b.z);
+        glVertex3f(p.x - t.x + b.x, p.y - t.y + b.y, p.z - t.z + b.z);
+        glEnd();
+    };
+
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    quad(hs, outer, 0.0f);
+    quad(hs * 0.45f, inner, 0.002f);
 }
 
 // ============================================================
@@ -284,13 +388,15 @@ void MeshBuilder::drawGridFloor(const glm::vec3& pos, float totalW, float totalD
 
             glBegin(GL_QUADS);
             glNormal3f(0, 1, 0);
-            glVertex3f(x0, y, z0);
-            glVertex3f(x1, y, z0);
-            glVertex3f(x1, y, z1);
-            glVertex3f(x0, y, z1);
+            float uv = tileSize * mat.textureScale;
+            glTexCoord2f(0, 0); glVertex3f(x0, y, z0);
+            glTexCoord2f(uv, 0); glVertex3f(x1, y, z0);
+            glTexCoord2f(uv, uv); glVertex3f(x1, y, z1);
+            glTexCoord2f(0, uv); glVertex3f(x0, y, z1);
             glEnd();
         }
     }
 
     glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
 }

@@ -57,14 +57,53 @@ bool Ray::intersects(const AABB& aabb, float* distance) const {
     return true;
 }
 
+bool Ray::intersectsFace(const AABB& aabb, float* distance, glm::vec3* normal) const {
+    float t = 0;
+    if (!intersects(aabb, &t)) return false;
+    if (distance) *distance = t;
+
+    if (normal) {
+        glm::vec3 p = origin + direction * t;
+        // Pick the face the hit point lies on (nearest plane wins).
+        float dx0 = fabsf(p.x - aabb.min.x);
+        float dx1 = fabsf(p.x - aabb.max.x);
+        float dy0 = fabsf(p.y - aabb.min.y);
+        float dy1 = fabsf(p.y - aabb.max.y);
+        float dz0 = fabsf(p.z - aabb.min.z);
+        float dz1 = fabsf(p.z - aabb.max.z);
+
+        float best = dx0;
+        glm::vec3 n(-1, 0, 0);
+        if (dx1 < best) { best = dx1; n = glm::vec3(1, 0, 0); }
+        if (dy0 < best) { best = dy0; n = glm::vec3(0, -1, 0); }
+        if (dy1 < best) { best = dy1; n = glm::vec3(0, 1, 0); }
+        if (dz0 < best) { best = dz0; n = glm::vec3(0, 0, -1); }
+        if (dz1 < best) { best = dz1; n = glm::vec3(0, 0, 1); }
+        *normal = n;
+    }
+    return true;
+}
+
 // ---- Material::apply ----
 void Material::apply() const {
-    GLfloat amb[4]  = {ambient.x,  ambient.y,  ambient.z,  1.0f};
+    // Keep vertical architecture surfaces readable under a mostly-vertical sun:
+    // ambient reflectance follows the diffuse tone instead of staying near black.
+    GLfloat amb[4]  = {std::max(ambient.x,  diffuse.x  * 0.42f),
+                       std::max(ambient.y,  diffuse.y  * 0.42f),
+                       std::max(ambient.z,  diffuse.z  * 0.42f),
+                       1.0f};
     GLfloat dif[4]  = {diffuse.x,  diffuse.y,  diffuse.z,  1.0f};
     GLfloat spec[4] = {specular.x, specular.y, specular.z, 1.0f};
 
-    glMaterialfv(GL_FRONT, GL_AMBIENT,   amb);
-    glMaterialfv(GL_FRONT, GL_DIFFUSE,   dif);
-    glMaterialfv(GL_FRONT, GL_SPECULAR,  spec);
-    glMaterialf (GL_FRONT, GL_SHININESS, shininess);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_AMBIENT,   amb);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_DIFFUSE,   dif);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR,  spec);
+    glMaterialf (GL_FRONT_AND_BACK, GL_SHININESS, shininess);
+
+    if (texture != 0) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texture);
+    } else {
+        glDisable(GL_TEXTURE_2D);
+    }
 }
