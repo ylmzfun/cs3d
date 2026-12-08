@@ -20,7 +20,8 @@ public:
     void update(float delta);
     void render();
     void onHit(bool headshot, bool killed);
-    void addKillFeed(const std::string& weaponName, bool headshot);
+    void addKillFeed(const std::string& weaponName, bool headshot,
+                     const std::string& victimType = "TERRORIST");
     void onRestart();
     int hitTestStartMenu(float x, float y) const;
     int hitTestBuyMenu(float x, float y) const;

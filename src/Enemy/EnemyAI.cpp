@@ -91,6 +91,16 @@ EnemyAI::EnemyAI(Game* game, const glm::vec3& spawnPos, int index, EnemyType typ
 
 EnemyAI::~EnemyAI() {}
 
+const char* EnemyAI::getTypeName() const {
+    switch (_type) {
+        case EnemyType::Heavy: return "HEAVY";
+        case EnemyType::Scout: return "SCOUT";
+        case EnemyType::Sniper: return "SNIPER";
+        case EnemyType::Shotgunner: return "SHOTGUNNER";
+        default: return "RIFLEMAN";
+    }
+}
+
 AABB EnemyAI::getBodyAABB() const {
     return AABB{
         _position + glm::vec3(-0.30f * _scale, 0.05f * _scale, -0.30f * _scale),
@@ -125,6 +135,7 @@ void EnemyAI::flash(float duration) {
     _playerVisible = false;
     _reactionTimer = 0.0f;
     _attackTimer = 0.0f;
+    _aimGlint = 0.0f;
 }
 
 void EnemyAI::update(float delta) {
@@ -137,12 +148,14 @@ void EnemyAI::update(float delta) {
 
     if (_state == EnemyState::Dead) {
         _deadTimer += delta;
+        _aimGlint = 0.0f;
         return;
     }
 
     if (_blindTimer > 0.0f) {
         _bobTimer += delta;
         _playerVisible = false;
+        _aimGlint = 0.0f;
         return;
     }
 
@@ -198,6 +211,14 @@ void EnemyAI::update(float delta) {
     if (visible) {
         _lastKnownPos = player->getPosition();
         _hasLastKnown = true;
+    }
+    if (_type == EnemyType::Sniper && _state == EnemyState::Attack && visible) {
+        float untilShot = _attackCooldown - _attackTimer;
+        _aimGlint = (untilShot > 0.0f && untilShot < 0.5f)
+                        ? (1.0f - untilShot / 0.5f)
+                        : 0.0f;
+    } else {
+        _aimGlint = 0.0f;
     }
     if (visible && (_state == EnemyState::Idle || _state == EnemyState::Patrol)) {
         setState(EnemyState::Chase);
@@ -669,6 +690,21 @@ void EnemyAI::render() {
 
     // Field cap / head wrap
     MeshBuilder::drawBox(glm::vec3(0, 1.795f, 0), glm::vec3(0.26f, 0.05f, 0.26f), Materials::TerroristShirtDark());
+
+    // Sniper scope glint: a brief warning before the shot lands.
+    if (_aimGlint > 0.001f) {
+        float pulse = 0.7f + 0.3f * sinf(_bobTimer * 22.0f);
+        glDisable(GL_LIGHTING);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+        MeshBuilder::drawBillboardQuad(glm::vec3(0, 1.70f, 0.16f),
+                                       glm::vec3(1, 0, 0), glm::vec3(0, 1, 0),
+                                       0.10f, 0.10f,
+                                       Color(0.78f, 0.92f, 1.0f,
+                                             0.60f * _aimGlint * pulse));
+        glDisable(GL_BLEND);
+        glEnable(GL_LIGHTING);
+    }
 
     glPopMatrix();
     glDisable(GL_LIGHTING);

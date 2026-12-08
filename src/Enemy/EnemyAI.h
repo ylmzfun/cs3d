@@ -33,6 +33,7 @@ public:
 
     bool isDead() const { return _state == EnemyState::Dead; }
     bool isAlerted() const { return _state == EnemyState::Chase || _state == EnemyState::Attack; }
+    const char* getTypeName() const;
     float getDefuseTimer() const { return _state == EnemyState::Dead ? 0.0f : _defuseTimer; }
     int getHealth() const { return _health; }
     int getMaxHealth() const { return _maxHealth; }
@@ -81,6 +82,7 @@ private:
 
     float _flashTimer = 0.0f;
     float _muzzleFlash = 0.0f;
+    float _aimGlint = 0.0f;
     float _deadTimer = 0.0f;
     float _gunKick = 0.0f;
     float _strafeTimer = 0.0f;

@@ -224,10 +224,11 @@ void GameHUD::onHit(bool headshot, bool killed) {
     _hitMarkerHeadshot = headshot;
 }
 
-void GameHUD::addKillFeed(const std::string& weaponName, bool headshot) {
+void GameHUD::addKillFeed(const std::string& weaponName, bool headshot,
+                          const std::string& victimType) {
     KillFeedEntry entry;
     entry.text = (headshot ? "HEADSHOT   " : "") + std::string("YOU   ") +
-                 weaponName + "   TERRORIST";
+                 weaponName + "   " + victimType;
     entry.headshot = headshot;
     entry.lifetime = headshot ? 4.0f : 3.2f;
     _feed.insert(_feed.begin(), entry);

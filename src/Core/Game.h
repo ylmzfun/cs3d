@@ -193,7 +193,8 @@ public:
     const std::vector<EnemyAI*>& getEnemies() const { return _enemies; }
     Audio* getAudio() const { return _audio; }
 
-    void addKill(const std::string& weaponName, bool headshot);
+    void addKill(const std::string& weaponName, bool headshot,
+                 const std::string& victimType = "TERRORIST");
     void onHit(bool headshot, bool killed);
     void registerShot(bool hit);
     void notifyGunshot();

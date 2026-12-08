@@ -358,7 +358,7 @@ bool WeaponSystem::performShot() {
             bool killed = hit.enemy->takeDamage(weapon.damage, hit.headshot);
             _game->onHit(hit.headshot, killed);
             if (killed) {
-                _game->addKill(weapon.name, hit.headshot);
+                _game->addKill(weapon.name, hit.headshot, hit.enemy->getTypeName());
             }
         } else if (hit.hitWall) {
             _game->spawnBulletImpact(hit.point, hit.normal);

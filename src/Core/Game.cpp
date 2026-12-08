@@ -2113,13 +2113,14 @@ void Game::onHit(bool headshot, bool killed) {
     }
 }
 
-void Game::addKill(const std::string& weaponName, bool headshot) {
+void Game::addKill(const std::string& weaponName, bool headshot,
+                   const std::string& victimType) {
     _kills++;
     if (headshot) _headshotKills++;
     _money += 300;
     _moneyPopupTimer = 1.4f;
     _moneyPopupAmount = 300;
-    if (_hud) _hud->addKillFeed(weaponName, headshot);
+    if (_hud) _hud->addKillFeed(weaponName, headshot, victimType);
 }
 
 void Game::restart() {
