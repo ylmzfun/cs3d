@@ -618,24 +618,37 @@ void GameHUD::drawRoundInfo(float ui) {
     glfwGetFramebufferSize(_game->getApp()->getWindow(), &w, &h);
     float cx = w / 2.0f;
 
-    std::string timer = formatTime(_game->getTimeLeft());
+    bool buyPhase = _game->isBuyPhaseActive();
+    std::string timer = formatTime(buyPhase ? _game->getBuyPhaseTimer()
+                                            : _game->getTimeLeft());
     float timePixel = 3.0f * ui;
     float timeW = measureText(timer, timePixel);
-    bool lowTime = _game->getTimeLeft() <= 20.0f;
+    bool lowTime = !buyPhase && _game->getTimeLeft() <= 20.0f;
     drawText(cx - timeW * 0.5f, h - 44.0f * ui, timer, timePixel,
-             lowTime ? 1.0f : 0.94f,
-             lowTime ? 0.28f : 0.92f,
-             lowTime ? 0.22f : 0.86f, 0.95f);
+             buyPhase ? 0.96f : (lowTime ? 1.0f : 0.94f),
+             buyPhase ? 0.78f : (lowTime ? 0.28f : 0.92f),
+             buyPhase ? 0.28f : (lowTime ? 0.22f : 0.86f), 0.95f);
 
-    std::string line = "ROUND " + std::to_string(_game->getRound()) +
-                       "    KILLS " + std::to_string(_game->getKillCount()) +
-                       " / " + std::to_string(_game->getEnemyTotal());
+    std::string line = buyPhase
+        ? "BUY PHASE  //  PRESS B TO OPEN BUY MENU"
+        : "ROUND " + std::to_string(_game->getRound()) +
+          "    KILLS " + std::to_string(_game->getKillCount()) +
+          " / " + std::to_string(_game->getEnemyTotal());
     float small = 1.6f * ui;
     float lineW = measureText(line, small);
     drawText(cx - lineW * 0.5f, h - 64.0f * ui, line, small,
-             0.82f, 0.80f, 0.74f, 0.72f);
+             buyPhase ? 0.92f : 0.82f,
+             buyPhase ? 0.76f : 0.80f,
+             buyPhase ? 0.30f : 0.74f,
+             buyPhase ? 0.92f : 0.72f);
 
-    if (_game->isBombPlanted()) {
+    if (buyPhase) {
+        std::string buyLine = "BUY ARMOR, UTILITY OR A PRIMARY WEAPON";
+        float buyPixel = 1.45f * ui;
+        float buyW = measureText(buyLine, buyPixel);
+        drawText(cx - buyW * 0.5f, h - 86.0f * ui, buyLine, buyPixel,
+                 0.72f, 0.70f, 0.58f, 0.82f);
+    } else if (_game->isBombPlanted()) {
         std::string bomb = "BOMB  " + formatTime(_game->getBombTimeLeft());
         float bombPixel = 1.9f * ui;
         float bombW = measureText(bomb, bombPixel);
@@ -1278,6 +1291,28 @@ void GameHUD::drawStartMenu(float ui) {
              0.62f, 0.60f, 0.54f, 0.72f);
 }
 
+int GameHUD::hitTestBuyMenu(float x, float y) const {
+    int w, h;
+    glfwGetFramebufferSize(_game->getApp()->getWindow(), &w, &h);
+    float ui = h / 720.0f;
+    float panelW = 540.0f * ui;
+    float panelH = 360.0f * ui;
+    float px = w / 2.0f - panelW * 0.5f;
+    float py = h / 2.0f - panelH * 0.5f;
+    if (x < px || x > px + panelW || y < py || y > py + panelH) return -1;
+
+    float rowPixel = 1.65f * ui;
+    float rowH = 27.0f * ui;
+    float rowTop = py + panelH - 112.0f * ui;
+    for (int i = 0; i < 8; i++) {
+        float center = rowTop - i * rowH + rowPixel * 3.5f;
+        if (y >= center - rowH * 0.5f && y <= center + rowH * 0.5f) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 void GameHUD::drawBuyMenu(float ui) {
     int w, h;
     glfwGetFramebufferSize(_game->getApp()->getWindow(), &w, &h);
@@ -1328,6 +1363,29 @@ void GameHUD::drawBuyMenu(float ui) {
     float rowPixel = 1.65f * ui;
     float rowH = 27.0f * ui;
     float rowTop = py + panelH - 112.0f * ui;
+
+    int hover = _game->getBuyMenuHover();
+    if (hover >= 0 && hover < 8) {
+        float center = rowTop - hover * rowH + rowPixel * 3.5f;
+        float bottom = center - rowH * 0.5f;
+        float top = center + rowH * 0.5f;
+        glm::vec3 accent = _game->getAccentColor();
+        glColor4f(accent.r, accent.g, accent.b, 0.16f);
+        glBegin(GL_QUADS);
+        glVertex2f(px + 18.0f * ui, bottom);
+        glVertex2f(px + panelW - 18.0f * ui, bottom);
+        glVertex2f(px + panelW - 18.0f * ui, top);
+        glVertex2f(px + 18.0f * ui, top);
+        glEnd();
+        glColor4f(accent.r, accent.g, accent.b, 0.85f);
+        glBegin(GL_QUADS);
+        glVertex2f(px + 18.0f * ui, bottom + 3.0f * ui);
+        glVertex2f(px + 23.0f * ui, bottom + 3.0f * ui);
+        glVertex2f(px + 23.0f * ui, top - 3.0f * ui);
+        glVertex2f(px + 18.0f * ui, top - 3.0f * ui);
+        glEnd();
+    }
+
     for (int i = 0; i < 8; i++) {
         float y = rowTop - i * rowH;
         drawText(px + 34.0f * ui, y, labels[i], rowPixel,
@@ -1345,7 +1403,7 @@ void GameHUD::drawBuyMenu(float ui) {
     glVertex2f(px + 28.0f * ui, py + 61.0f * ui);
     glEnd();
 
-    std::string footer = "BUY ZONE     B / ESC CLOSE";
+    std::string footer = "CLICK OR 1-8 TO BUY     B / ESC CLOSE";
     float footerPixel = 1.45f * ui;
     float footerW = measureText(footer, footerPixel);
     drawText(cx - footerW * 0.5f, py + 32.0f * ui, footer, footerPixel,

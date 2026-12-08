@@ -489,7 +489,9 @@ void Game::init() {
 
     _money = 1000;
     _buyMenuOpen = false;
+    _buyMenuHover = -1;
     _buyKeyWasDown = false;
+    _buyMouseWasDown = false;
     _roundRewardGranted = false;
     for (bool& down : _buyChoiceDown) down = false;
 
@@ -552,13 +554,19 @@ void Game::update(float delta) {
 
     bool buyNow = glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS;
     if (buyNow && !_buyKeyWasDown && _roundState == RoundState::Playing && isInBuyZone()) {
-        _buyMenuOpen = true;
+        setBuyMenuOpen(true);
         _buyKeyWasDown = true;
         for (bool& down : _buyChoiceDown) down = false;
         _hud->update(delta);
         return;
     }
     _buyKeyWasDown = buyNow;
+
+    if (_roundState == RoundState::Playing && _buyPhaseTimer > 0.0f) {
+        _buyPhaseTimer = std::max(0.0f, _buyPhaseTimer - delta);
+        _hud->update(delta);
+        return;
+    }
 
     updateEffects(delta);
 
@@ -622,7 +630,7 @@ void Game::update(float delta) {
         _roundTimer = 0.0f;
         _deaths++;
         awardRound(false);
-        _buyMenuOpen = false;
+        setBuyMenuOpen(false);
         if (_weaponSys) _weaponSys->cancelScope();
         return;
     }
@@ -638,7 +646,7 @@ void Game::update(float delta) {
         _bombTimer = 0.0f;
         _roundTimer = 0.0f;
         awardRound(true);
-        _buyMenuOpen = false;
+        setBuyMenuOpen(false);
         if (_weaponSys) _weaponSys->cancelScope();
         return;
     }
@@ -650,7 +658,7 @@ void Game::update(float delta) {
             _roundState = RoundState::Lost;
             _roundTimer = 0.0f;
             awardRound(false);
-            _buyMenuOpen = false;
+            setBuyMenuOpen(false);
             if (_weaponSys) _weaponSys->cancelScope();
         }
     }
@@ -826,11 +834,14 @@ void Game::startMatch() {
     _roundState = RoundState::Playing;
     _roundTimer = 0.0f;
     _roundTimeLeft = _roundTimeLimit;
+    _buyPhaseTimer = 8.0f;
     _spaceWasDown = false;
     _escWasDown = false;
     _money = 1000;
     _buyMenuOpen = false;
+    _buyMenuHover = -1;
     _buyKeyWasDown = false;
+    _buyMouseWasDown = false;
     _roundRewardGranted = false;
     for (bool& down : _buyChoiceDown) down = false;
 
@@ -900,6 +911,8 @@ void Game::returnToMenu() {
     _paused = false;
     _inMenu = true;
     _buyMenuOpen = false;
+    _buyMenuHover = -1;
+    _buyMouseWasDown = false;
     _menuFocus = 0;
     _menuTab = 0;
     _menuHover = -1;
@@ -917,16 +930,48 @@ bool Game::isInBuyZone() const {
     return p.z > 18.0f && fabsf(p.x) < 12.0f;
 }
 
+void Game::setBuyMenuOpen(bool open) {
+    if (_buyMenuOpen == open) return;
+    _buyMenuOpen = open;
+    _buyMenuHover = -1;
+    if (open) {
+        _buyMouseWasDown = glfwGetMouseButton(_app->getWindow(),
+                                              GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+        if (_weaponSys) _weaponSys->cancelScope();
+        if (_player) _player->resetMouseLook();
+        _app->releaseCursor();
+    } else {
+        _buyMouseWasDown = false;
+        if (!_inMenu && !_paused) _app->captureCursor();
+    }
+}
+
 void Game::updateBuyMenuInput() {
     auto* window = _app->getWindow();
     bool bNow = glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS;
     bool escNow = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
     if ((bNow && !_buyKeyWasDown) || escNow) {
-        _buyMenuOpen = false;
+        setBuyMenuOpen(false);
         _buyKeyWasDown = bNow;
+        if (escNow) _escWasDown = true;
         for (bool& down : _buyChoiceDown) down = false;
         return;
     }
+
+    int winW = 1, winH = 1, fbW = 1, fbH = 1;
+    glfwGetWindowSize(window, &winW, &winH);
+    glfwGetFramebufferSize(window, &fbW, &fbH);
+    double mouseX = 0.0, mouseY = 0.0;
+    glfwGetCursorPos(window, &mouseX, &mouseY);
+    float buyX = static_cast<float>(mouseX) / std::max(1, winW) * fbW;
+    float buyY = fbH - static_cast<float>(mouseY) / std::max(1, winH) * fbH;
+    _buyMenuHover = _hud ? _hud->hitTestBuyMenu(buyX, buyY) : -1;
+
+    bool mouseNow = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+    if (mouseNow && !_buyMouseWasDown && _buyMenuHover >= 0) {
+        buyItem(_buyMenuHover);
+    }
+    _buyMouseWasDown = mouseNow;
 
     int keys[8] = {GLFW_KEY_1, GLFW_KEY_2, GLFW_KEY_3, GLFW_KEY_4,
                    GLFW_KEY_5, GLFW_KEY_6, GLFW_KEY_7, GLFW_KEY_8};
@@ -964,7 +1009,7 @@ void Game::awardRound(bool won) {
     if (_roundRewardGranted) return;
     _roundRewardGranted = true;
     _money += won ? 3000 : 1400;
-    _buyMenuOpen = false;
+    setBuyMenuOpen(false);
 }
 
 void Game::render() {
@@ -2074,9 +2119,10 @@ void Game::restart() {
     _roundState = RoundState::Playing;
     _roundTimer = 0.0f;
     _roundTimeLeft = _roundTimeLimit;
+    _buyPhaseTimer = 8.0f;
     _spaceWasDown = false;
     _paused = false;
-    _buyMenuOpen = false;
+    setBuyMenuOpen(false);
     _buyKeyWasDown = false;
     _roundRewardGranted = false;
     for (bool& down : _buyChoiceDown) down = false;

@@ -162,6 +162,7 @@ public:
     int getMenuFocus() const { return _menuFocus; }
     int getMenuTab() const { return _menuTab; }
     int getMenuHover() const { return _menuHover; }
+    int getBuyMenuHover() const { return _buyMenuHover; }
     int getSelectedLoadoutIndex() const { return _loadoutIndex; }
     int getSelectedOperatorIndex() const { return _operatorIndex; }
     int getSelectedSceneIndex() const { return _sceneIndex; }
@@ -240,6 +241,8 @@ public:
     float getRoundTimer() const { return _roundTimer; }
     float getTimeLeft() const { return _roundTimeLeft; }
     float getTimeLimit() const { return _roundTimeLimit; }
+    float getBuyPhaseTimer() const { return _buyPhaseTimer; }
+    bool isBuyPhaseActive() const { return _buyPhaseTimer > 0.0f; }
     bool isPaused() const { return _paused; }
     void togglePause();
     bool isQuitRequested() const { return _quitRequested; }
@@ -270,6 +273,7 @@ private:
     void applyMatchSetup();
     void resetActors();
     void returnToMenu();
+    void setBuyMenuOpen(bool open);
     void updateBuyMenuInput();
     bool buyItem(int item);
     void awardRound(bool won);
@@ -330,7 +334,9 @@ private:
 
     int _money = 1000;
     bool _buyMenuOpen = false;
+    int _buyMenuHover = -1;
     bool _buyKeyWasDown = false;
+    bool _buyMouseWasDown = false;
     bool _buyChoiceDown[8] = {false, false, false, false, false, false, false, false};
     bool _roundRewardGranted = false;
 
@@ -366,6 +372,7 @@ private:
     float _roundTimer = 0.0f;
     float _roundTimeLeft = 0.0f;
     float _roundTimeLimit = 120.0f;
+    float _buyPhaseTimer = 0.0f;
     bool _spaceWasDown = false;
 
     bool _paused = false;

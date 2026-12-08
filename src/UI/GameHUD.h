@@ -23,6 +23,7 @@ public:
     void addKillFeed(const std::string& weaponName, bool headshot);
     void onRestart();
     int hitTestStartMenu(float x, float y) const;
+    int hitTestBuyMenu(float x, float y) const;
 
 private:
     void drawCrosshair(float ui);
