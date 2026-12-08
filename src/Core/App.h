@@ -16,6 +16,11 @@ public:
     int getWidth() const { return _width; }
     int getHeight() const { return _height; }
     void captureCursor();
+    void releaseCursor();
+    void toggleFullscreen();
+    bool tryEnterFullscreen();
+    void loadWindowSettings();
+    void saveWindowSettings();
 
 private:
     static void framebufferSizeCallback(GLFWwindow* window, int width, int height);
@@ -27,4 +32,12 @@ private:
     GLFWwindow* _window = nullptr;
     int _width = 1280;
     int _height = 720;
+    bool _fullscreen = false;
+    int _windowedX = 0;
+    int _windowedY = 0;
+    int _windowedW = 1280;
+    int _windowedH = 720;
+    bool _startFullscreen = true;
+    bool _hasWindowGeometry = false;
+    bool _cursorLocked = false;
 };
