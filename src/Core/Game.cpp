@@ -341,7 +341,7 @@ void Game::setupLighting() {
     glFogf(GL_FOG_END, scene.fogEnd);
 }
 
-void Game::generateMap() {
+void Game::buildMapShell() {
     const float MAP = 60.0f;
     const float H = MAP * 0.5f;   // 30
 
@@ -384,15 +384,23 @@ void Game::generateMap() {
     addWallBox(  0.0f, -22, 6.0f, 0.9f, WallType::Concrete, 2.9f, 0.45f);
     addWallBox( 22.5f, -22, 9.0f, 0.9f, WallType::Concrete, 2.9f, 0.45f);
 
-    // ========================================
-    // Mid corridor
-    // ========================================
+    _playerSpawn = glm::vec3(0, 0, 26);
+    _enemySpawns = {
+        glm::vec3(-26, 0, -23),
+        glm::vec3(-19, 0, -27),
+        glm::vec3( 26, 0, -23),
+        glm::vec3( 19, 0, -27),
+        glm::vec3(  0, 0, -16),
+        glm::vec3(-22, 0,  -1),
+        glm::vec3( 22, 0,  -1),
+    };
+}
+
+// Dust day: brick mid corridor with two long lanes.
+void Game::buildDustMid() {
     addWall(-3.2f, 1.0f, 0.5f, 26.0f, WallType::Brick, 3.2f);
     addWall( 3.2f, 1.0f, 0.5f, 26.0f, WallType::Brick, 3.2f);
 
-    // ========================================
-    // Long lane (west) and short lane (east) walls
-    // ========================================
     addWall(-16, -19, 0.5f, 6.0f, WallType::Concrete, 3.2f);
     addWall(-16,  -6, 0.5f, 8.0f, WallType::Concrete, 3.2f);
     addWall(-16,   9, 0.5f, 10.0f, WallType::Concrete, 3.2f);
@@ -400,6 +408,77 @@ void Game::generateMap() {
     addWall(16, -19, 0.5f, 6.0f, WallType::Concrete, 3.2f);
     addWall(16,  -6, 0.5f, 8.0f, WallType::Concrete, 3.2f);
     addWall(16,   9, 0.5f, 10.0f, WallType::Concrete, 3.2f);
+
+    addCrate(-8, -13, 1.7f);
+    addCrate(8, -13, 1.7f);
+    addCrate(0, -18, 1.2f);
+
+    addCrate(-25, -6, 1.8f);
+    addCrate(-22.8f, -6, 1.3f);
+    addCrate(25, -6, 1.8f);
+    addCrate(22.8f, -6, 1.3f);
+
+    addCrate(-1.4f, 6, 1.5f);
+    addCrate(1.5f, -4, 1.5f);
+
+    addSandbag(  2, 9.0f, 1.8f, 0.8f, 3);
+    addSandbag(-24, -13.0f, 1.8f, 0.8f, 3);
+    addSandbag( 24, -13.0f, 1.8f, 0.8f, 3);
+}
+
+// Dusk siege: open central yard with sandbag firing lines and long sightlines.
+void Game::buildSiegeMid() {
+    addWall(-16, -19, 0.5f, 6.0f, WallType::Concrete, 3.2f);
+    addWall(-16,   9, 0.5f, 10.0f, WallType::Concrete, 3.2f);
+    addWall(16, -19, 0.5f, 6.0f, WallType::Concrete, 3.2f);
+    addWall(16,   9, 0.5f, 10.0f, WallType::Concrete, 3.2f);
+
+    addSandbag(-7,  6.0f, 3.0f, 0.8f, 2);
+    addSandbag( 7,  6.0f, 3.0f, 0.8f, 2);
+    addSandbag(-7, -6.0f, 3.0f, 0.8f, 2);
+    addSandbag( 7, -6.0f, 3.0f, 0.8f, 2);
+    addSandbag( 0, -14.0f, 2.4f, 0.8f, 2);
+
+    addCrate(-10, -14, 1.7f);
+    addCrate( 10, -14, 1.7f);
+    addCrate(-20,  -4, 1.8f);
+    addCrate( 20,  -4, 1.8f);
+    addCrate(-4,    2, 1.5f);
+    addCrate( 4,   -2, 1.5f);
+
+    addBarrel(-24, 4, 0.5f, 1.25f);
+    addBarrel( 24, 4, 0.5f, 1.25f);
+}
+
+// Night raid: shipping-container corridors for close-range fights.
+void Game::buildContainerMid() {
+    addWall(-16, -19, 0.5f, 6.0f, WallType::Concrete, 3.2f);
+    addWall(-16,  -6, 0.5f, 8.0f, WallType::Concrete, 3.2f);
+    addWall(-16,   9, 0.5f, 10.0f, WallType::Concrete, 3.2f);
+
+    addWall(16, -19, 0.5f, 6.0f, WallType::Concrete, 3.2f);
+    addWall(16,  -6, 0.5f, 8.0f, WallType::Concrete, 3.2f);
+    addWall(16,   9, 0.5f, 10.0f, WallType::Concrete, 3.2f);
+
+    addWall(-10, -6, 9.0f, 2.4f, WallType::Metal, 3.0f);
+    addWall( 10, -6, 9.0f, 2.4f, WallType::Metal, 3.0f);
+    addWall(  0,  4, 2.4f, 6.0f, WallType::Metal, 3.0f);
+    addWall(-12,  9, 2.4f, 10.0f, WallType::Metal, 3.0f);
+    addWall( 12,  9, 2.4f, 10.0f, WallType::Metal, 3.0f);
+
+    addCrate(-13, -1, 1.6f);
+    addCrate( 13, -1, 1.6f);
+    addBarrel(-14, -10, 0.5f, 1.25f);
+    addBarrel( 14, -10, 0.5f, 1.25f);
+}
+
+void Game::generateMap() {
+    _walls.clear();
+    buildMapShell();
+
+    if (_sceneIndex == 1) buildSiegeMid();
+    else if (_sceneIndex >= 2) buildContainerMid();
+    else buildDustMid();
 
     // ========================================
     // A site cover (north-west)
@@ -420,27 +499,6 @@ void Game::generateMap() {
     addBarrel(27, -28, 0.5f, 1.25f);
 
     // ========================================
-    // Top-mid cover
-    // ========================================
-    addCrate(-8, -13, 1.7f);
-    addCrate(8, -13, 1.7f);
-    addCrate(0, -18, 1.2f);
-
-    // ========================================
-    // Lane cover
-    // ========================================
-    addCrate(-25, -6, 1.8f);
-    addCrate(-22.8f, -6, 1.3f);
-    addCrate(25, -6, 1.8f);
-    addCrate(22.8f, -6, 1.3f);
-
-    // ========================================
-    // Mid corridor cover
-    // ========================================
-    addCrate(-1.4f, 6, 1.5f);
-    addCrate(1.5f, -4, 1.5f);
-
-    // ========================================
     // Spawn courtyard cover
     // ========================================
     addCrate(-10, 21, 1.8f);
@@ -448,29 +506,18 @@ void Game::generateMap() {
     addBarrel(-20, 24, 0.5f, 1.25f);
     addBarrel(20, 24, 0.5f, 1.25f);
 
-    // ========================================
-    // Sandbag positions — low cover you can shoot over
-    // ========================================
     addSandbag(-21, -20.5f, 2.4f, 0.8f, 3);
     addSandbag( 21, -20.5f, 2.4f, 0.8f, 3);
-    addSandbag(  2, 9.0f, 1.8f, 0.8f, 3);
-    addSandbag(-24, -13.0f, 1.8f, 0.8f, 3);
-    addSandbag( 24, -13.0f, 1.8f, 0.8f, 3);
     addSandbag( -6, 18.0f, 1.8f, 0.8f, 2);
+}
 
-    // ========================================
-    // Sparks
-    // ========================================
-    _playerSpawn = glm::vec3(0, 0, 26);
-    _enemySpawns = {
-        glm::vec3(-26, 0, -23),
-        glm::vec3(-19, 0, -27),
-        glm::vec3( 26, 0, -23),
-        glm::vec3( 19, 0, -27),
-        glm::vec3(  0, 0, -16),
-        glm::vec3(-22, 0,  -1),
-        glm::vec3( 22, 0,  -1),
-    };
+void Game::rebuildMap() {
+    generateMap();
+    if (_mapDisplayList != 0) {
+        glDeleteLists(_mapDisplayList, 1);
+        _mapDisplayList = 0;
+    }
+    buildStaticMap();
 }
 
 void Game::init() {
@@ -730,6 +777,7 @@ void Game::updateMenuInput(float delta) {
             applyPeripheral();
         } else if (_menuTab == 3) {
             _sceneIndex = std::clamp(option, 0, getSceneCount() - 1);
+            rebuildMap();
             setupLighting();
         } else {
             _difficultyIndex = std::clamp(option, 0, getDifficultyCount() - 1);

@@ -273,6 +273,11 @@ private:
     void renderHUD();
     void setupLighting();
     void generateMap();
+    void buildMapShell();
+    void buildDustMid();
+    void buildSiegeMid();
+    void buildContainerMid();
+    void rebuildMap();
     void updateMenuInput(float delta);
     void startMatch();
     void applyMatchSetup();
