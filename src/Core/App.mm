@@ -9,6 +9,8 @@
 #include <string>
 
 #ifdef __APPLE__
+#define GLFW_EXPOSE_NATIVE_COCOA
+#include <GLFW/glfw3native.h>
 #include <OpenGL/gl.h>
 #import <Cocoa/Cocoa.h>
 #else
@@ -161,15 +163,6 @@ bool App::init() {
     // in a surprise fullscreen Space.
     glfwSetWindowMonitor(_window, nullptr, windowX, windowY, windowW, windowH, 0);
 
-    if (_startFullscreen && monitor) {
-        const GLFWvidmode* mode = glfwGetVideoMode(monitor);
-        if (mode) {
-            glfwSetWindowMonitor(_window, monitor, 0, 0,
-                                 mode->width, mode->height, mode->refreshRate);
-            _fullscreen = true;
-        }
-    }
-
     glfwShowWindow(_window);
     glfwFocusWindow(_window);
 
@@ -211,17 +204,44 @@ void App::releaseCursor() {
     glfwSetCursorPos(_window, w * 0.5, h * 0.5);
 }
 
+bool App::isNativeFullscreen() const {
+#ifdef __APPLE__
+    if (!_window) return false;
+    NSWindow* window = (NSWindow*)glfwGetCocoaWindow(_window);
+    return window && (([window styleMask] & NSWindowStyleMaskFullScreen) != 0);
+#else
+    return _fullscreen;
+#endif
+}
+
 bool App::tryEnterFullscreen() {
-    if (!_window || _fullscreen) return _fullscreen;
+    if (!_window) return false;
+    if (isNativeFullscreen()) {
+        _fullscreen = true;
+        return true;
+    }
+    if (_fullscreen) return true;
+    double now = glfwGetTime();
+    if (now - _fullscreenToggleTime < 2.0) return false;
+
+#ifdef __APPLE__
+    NSWindow* window = (NSWindow*)glfwGetCocoaWindow(_window);
+    if (!window) return false;
+    glfwGetWindowPos(_window, &_windowedX, &_windowedY);
+    glfwGetWindowSize(_window, &_windowedW, &_windowedH);
+    [window toggleFullScreen:nil];
+#else
     GLFWmonitor* monitor = glfwGetPrimaryMonitor();
     const GLFWvidmode* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
     if (!mode) return false;
-
     glfwGetWindowPos(_window, &_windowedX, &_windowedY);
     glfwGetWindowSize(_window, &_windowedW, &_windowedH);
     glfwSetWindowMonitor(_window, monitor, 0, 0,
                          mode->width, mode->height, mode->refreshRate);
+#endif
+
     _fullscreen = true;
+    _fullscreenToggleTime = now;
     saveWindowSettings();
     if (_cursorLocked) captureCursor();
     else releaseCursor();
@@ -230,22 +250,23 @@ bool App::tryEnterFullscreen() {
 
 void App::toggleFullscreen() {
     if (!_window) return;
-    bool wasLocked = _cursorLocked;
-    bool wantFullscreen = !_startFullscreen;
-    _startFullscreen = wantFullscreen;
+    bool actual = isNativeFullscreen();
+    _startFullscreen = !actual;
 
-    if (wantFullscreen) {
-        tryEnterFullscreen();
-    } else {
-        if (_fullscreen) {
-            glfwSetWindowMonitor(_window, nullptr,
-                                 _windowedX, _windowedY,
-                                 _windowedW, _windowedH, 0);
-        }
+    if (actual) {
+#ifdef __APPLE__
+        NSWindow* window = (NSWindow*)glfwGetCocoaWindow(_window);
+        if (window) [window toggleFullScreen:nil];
+#else
+        glfwSetWindowMonitor(_window, nullptr,
+                             _windowedX, _windowedY,
+                             _windowedW, _windowedH, 0);
+#endif
         _fullscreen = false;
+        _fullscreenToggleTime = glfwGetTime();
         saveWindowSettings();
-        if (wasLocked) captureCursor();
-        else releaseCursor();
+    } else {
+        tryEnterFullscreen();
     }
 }
 
@@ -254,7 +275,9 @@ void App::run() {
     game.init();
 
     double lastTime = glfwGetTime();
-    double lastFullscreenRetry = lastTime;
+    // Give macOS a few frames to finish putting the window on screen before
+    // asking for native fullscreen.
+    double lastFullscreenRetry = lastTime - 0.6;
 
     while (!glfwWindowShouldClose(_window)) {
         double currentTime = glfwGetTime();
@@ -264,6 +287,18 @@ void App::run() {
         if (_startFullscreen && !_fullscreen && currentTime - lastFullscreenRetry > 1.0) {
             lastFullscreenRetry = currentTime;
             tryEnterFullscreen();
+        }
+
+        // Native macOS fullscreen can also be toggled by the green button.
+        // Keep the persisted preference in sync once the Space animation settles.
+        bool nativeFullscreen = isNativeFullscreen();
+        if (nativeFullscreen && !_fullscreen) {
+            _fullscreen = true;
+        } else if (!nativeFullscreen && _fullscreen &&
+                   currentTime - _fullscreenToggleTime > 2.0) {
+            _fullscreen = false;
+            _startFullscreen = false;
+            saveWindowSettings();
         }
 
         if (deltaTime > 0.1f) deltaTime = 0.1f;

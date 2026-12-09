@@ -19,6 +19,7 @@ public:
     void releaseCursor();
     void toggleFullscreen();
     bool tryEnterFullscreen();
+    bool isNativeFullscreen() const;
     void loadWindowSettings();
     void saveWindowSettings();
 
@@ -38,6 +39,7 @@ private:
     int _windowedW = 1280;
     int _windowedH = 720;
     bool _startFullscreen = true;
+    double _fullscreenToggleTime = -10.0;
     bool _hasWindowGeometry = false;
     bool _cursorLocked = false;
 };
