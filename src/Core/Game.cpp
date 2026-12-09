@@ -1053,10 +1053,13 @@ bool Game::buyItem(int item) {
         if (!_player || _player->getArmor() >= 100) return false;
         _player->buyArmor();
     } else if (item == 1) {
+        if (_grenadeCount >= 4) return false;
         _grenadeCount++;
     } else if (item == 2) {
+        if (_flashCount >= 2) return false;
         _flashCount++;
     } else if (item == 3) {
+        if (_smokeCount >= 2) return false;
         _smokeCount++;
     } else if (item == 9) {
         if (!_weaponSys || !_weaponSys->buySidearm(6)) return false;
@@ -1082,7 +1085,7 @@ void Game::awardRound(bool won) {
         _lossStreak = std::min(_lossStreak + 1, 5);
         reward = lossRewards[_lossStreak - 1];
     }
-    _money += reward;
+    _money = std::min(16000, _money + reward);
     _lastRoundReward = reward;
     _moneyPopupTimer = 2.4f;
     _moneyPopupAmount = reward;
@@ -2206,7 +2209,7 @@ void Game::addKill(const std::string& weaponName, bool headshot,
                    const std::string& victimType) {
     _kills++;
     if (headshot) _headshotKills++;
-    _money += 300;
+    _money = std::min(16000, _money + 300);
     _moneyPopupTimer = 1.4f;
     _moneyPopupAmount = 300;
     if (_hud) _hud->addKillFeed(weaponName, headshot, victimType);

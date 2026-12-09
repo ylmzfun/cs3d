@@ -1447,6 +1447,9 @@ void GameHUD::drawBuyMenu(float ui) {
         bool equipped = ws && ((i >= 4 && i <= 8 && ws->getPrimaryIndex() == i - 3) ||
                                (i == 9 && ws->getPistolIndex() == 6));
         bool armorFull = i == 0 && player && player->getArmor() >= 100;
+        bool maxed = (i == 1 && _game->getGrenadeCount() >= 4) ||
+                     (i == 2 && _game->getFlashCount() >= 2) ||
+                     (i == 3 && _game->getSmokeCount() >= 2);
 
         std::string right = "$" + std::to_string(prices[i]);
         float rightPixel = 1.32f * ui;
@@ -1459,8 +1462,8 @@ void GameHUD::drawBuyMenu(float ui) {
             rightX = left + cardW - 10.0f * ui - rightW;
             drawText(rightX, top - 16.0f * ui, right, rightPixel,
                      accent.r, accent.g, accent.b, 0.95f);
-        } else if (armorFull) {
-            right = "FULL";
+        } else if (armorFull || maxed) {
+            right = armorFull ? "FULL" : "MAX";
             rightPixel = 1.32f * ui;
             rightW = measureText(right, rightPixel);
             rightX = left + cardW - 10.0f * ui - rightW;
