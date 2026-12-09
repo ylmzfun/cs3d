@@ -83,12 +83,18 @@ endif()
 
 # macOS specific
 if(APPLE)
+    set(APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/Resources/CS3D.icns")
+    set_source_files_properties(${APP_ICON} PROPERTIES
+        MACOSX_PACKAGE_LOCATION "Resources"
+    )
+    target_sources(${APP_NAME} PRIVATE ${APP_ICON})
     set_target_properties(${APP_NAME} PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_GUI_IDENTIFIER "com.cs3d.game"
         MACOSX_BUNDLE_BUNDLE_NAME "CS3D"
         MACOSX_BUNDLE_BUNDLE_VERSION "1.0"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0"
+        MACOSX_BUNDLE_ICON_FILE "CS3D.icns"
         XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY ""
     )
 endif()

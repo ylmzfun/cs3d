@@ -31,6 +31,23 @@ open CS3D.app
 启动后先进入**战前配置页**：左侧是人物大预览与选择，右侧用页签配置枪械、服装、外设、场景与难度，
 按 `Enter` 或点击 `ENTER WORLD` 才进入回合，不会一打开就直接交火。选择会保存到设置文件，下次启动沿用。
 
+### 分发给伙伴
+
+```bash
+./scripts/package_macos.sh
+# 产物：dist/CS3D-1.0-macOS.zip
+```
+
+脚本会：
+
+1. 以 Release 模式配置 `build-release/`，默认构建 **arm64 + x86_64 通用二进制**（`ARCHS` 可覆盖）；
+2. 复用 `build/_deps` 里已下载的 GLFW/GLM（GitHub 不通时也能离线打包）；
+3. 拷贝 `Resources/CS3D.icns` 应用图标，做 ad-hoc 签名并清理 quarantine 属性；
+4. 输出 `dist/CS3D-<版本>-macOS.zip`，内含 `CS3D.app` 与给伙伴看的 `README.txt`（运行环境、安装与按键说明）。
+
+对方解压后把 `CS3D.app` 拖进「应用程序」即可；首次启动若被系统拦截，右键选择「打开」。
+`BUILD_DIR` / `DIST_DIR` / `ARCHS` 都可用环境变量覆盖。
+
 ## 操作
 
 | 按键 | 功能 |
