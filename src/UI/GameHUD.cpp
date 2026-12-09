@@ -1789,7 +1789,7 @@ void GameHUD::drawScoreboard(float ui) {
     float cy = h / 2.0f;
 
     float panelW = std::min(static_cast<float>(w) * 0.72f, 760.0f * ui);
-    float panelH = 440.0f * ui;
+    float panelH = 470.0f * ui;
     float px = cx - panelW * 0.5f;
     float py = cy - panelH * 0.5f;
 
@@ -1841,27 +1841,56 @@ void GameHUD::drawScoreboard(float ui) {
                           std::to_string(_game->getEnemyTotal());
     std::string deaths = std::to_string(_game->getDeathCount());
 
-    const char* labels[6] = {
+    const char* shortTypes[5] = {"RIF", "HVY", "SCT", "SNP", "SHG"};
+    const char* fullTypes[5] = {"RIFLEMAN", "HEAVY", "SCOUT", "SNIPER", "SHOTGUNNER"};
+    int typeCounts[5] = {0, 0, 0, 0, 0};
+    for (auto* enemy : _game->getEnemies()) {
+        if (enemy->isDead()) continue;
+        for (int t = 0; t < 5; t++) {
+            if (std::string(enemy->getTypeName()) == fullTypes[t]) typeCounts[t]++;
+        }
+    }
+    std::string mix;
+    for (int t = 0; t < 5; t++) {
+        if (typeCounts[t] <= 0) continue;
+        if (!mix.empty()) mix += "  ";
+        mix += std::to_string(typeCounts[t]) + " " + shortTypes[t];
+    }
+    if (mix.empty()) mix = "CLEAR";
+
+    auto* player = _game->getPlayer();
+    std::string armor = player
+                            ? std::to_string(player->getArmor()) + " / " +
+                                  std::to_string(player->getMaxArmor())
+                            : "-";
+
+    const char* labels[9] = {
         "KILLS",
         "HEADSHOT KILLS",
         "DEATHS",
         "ACCURACY",
         "SHOTS HIT",
-        "ENEMIES LEFT"
+        "ENEMIES LEFT",
+        "ENEMY MIX",
+        "BALANCE",
+        "ARMOR"
     };
-    std::string values[6] = {
+    std::string values[9] = {
         std::to_string(_game->getKillCount()),
         std::to_string(_game->getHeadshotKillCount()),
         deaths,
         accuracy,
         shots,
-        enemies
+        enemies,
+        mix,
+        "$" + std::to_string(_game->getMoney()),
+        armor
     };
 
     float rowPixel = 2.0f * ui;
-    float rowH = 30.0f * ui;
+    float rowH = 29.0f * ui;
     float rowY = py + panelH - 142.0f * ui;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 9; i++) {
         float y = rowY - i * rowH;
         drawText(px + 40.0f * ui, y, labels[i], rowPixel,
                  0.82f, 0.80f, 0.74f, 0.9f);
