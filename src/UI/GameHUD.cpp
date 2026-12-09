@@ -102,13 +102,11 @@ GameHUD::~GameHUD() {}
 namespace {
 struct StartMenuLayout {
     float leftX;
-    float leftY;
     float leftW;
-    float leftH;
+    float leftTop;
+    float leftBottom;
     float rightX;
-    float rightY;
     float rightW;
-    float rightH;
     float tabY;
     float tabH;
     float tabW;
@@ -133,36 +131,41 @@ int startMenuTabCount(int tab) {
 }
 
 StartMenuLayout computeStartMenuLayout(int w, int h, float ui) {
-    StartMenuLayout layout;
-    layout.leftX = 50.0f * ui;
-    layout.leftY = 100.0f * ui;
-    layout.leftW = w * 0.37f;
-    layout.leftH = h - 200.0f * ui;
-    layout.rightX = layout.leftX + layout.leftW + 28.0f * ui;
-    layout.rightY = layout.leftY;
-    layout.rightW = w - layout.rightX - 50.0f * ui;
-    layout.rightH = layout.leftH;
+    StartMenuLayout layout{};
+    float margin = 40.0f * ui;
 
-    layout.tabY = h - 142.0f * ui;
-    layout.tabH = 30.0f * ui;
-    layout.tabGap = 6.0f * ui;
+    layout.leftX = margin;
+    layout.leftBottom = 104.0f * ui;
+    layout.leftTop = h - 92.0f * ui;
+    layout.leftW = std::clamp(w * 0.42f,
+                              340.0f * ui,
+                              std::min(820.0f * ui, w * 0.5f));
+
+    layout.rightX = layout.leftX + layout.leftW + 26.0f * ui;
+    layout.rightW = std::max(280.0f * ui, w - layout.rightX - margin);
+
+    layout.tabGap = 16.0f * ui;
+    layout.tabH = 36.0f * ui;
+    layout.tabY = layout.leftTop - 38.0f * ui;
     layout.tabW = (layout.rightW - layout.tabGap * 4.0f) / 5.0f;
 
-    layout.cardTop = h - 172.0f * ui;
-    layout.cardGap = 10.0f * ui;
+    layout.cardGap = 12.0f * ui;
+    layout.cardTop = layout.tabY - 24.0f * ui;
+    float gridBottom = layout.leftBottom + 10.0f * ui;
+    layout.cardH = std::max(96.0f * ui,
+                            (layout.cardTop - gridBottom - layout.cardGap) * 0.5f);
     layout.cardW = (layout.rightW - layout.cardGap) * 0.5f;
-    layout.cardH = 170.0f * ui;
 
     layout.charGap = 8.0f * ui;
-    layout.charW = (layout.leftW - layout.charGap * 2.0f) / 3.0f;
-    layout.charH = 38.0f * ui;
-    layout.charX = layout.leftX;
-    layout.charY = layout.leftY + 16.0f * ui;
+    layout.charW = (layout.leftW - 44.0f * ui - layout.charGap * 2.0f) / 3.0f;
+    layout.charX = layout.leftX + 22.0f * ui;
+    layout.charH = 40.0f * ui;
+    layout.charY = layout.leftBottom + 18.0f * ui;
 
-    layout.enterW = 340.0f * ui;
-    layout.enterH = 54.0f * ui;
+    layout.enterW = std::min(420.0f * ui, w * 0.46f);
+    layout.enterH = 48.0f * ui;
     layout.enterX = (w - layout.enterW) * 0.5f;
-    layout.enterY = 20.0f * ui;
+    layout.enterY = 26.0f * ui;
     return layout;
 }
 } // namespace
@@ -192,11 +195,14 @@ int GameHUD::hitTestStartMenu(float x, float y) const {
     int tab = _game->getMenuTab();
     int count = startMenuTabCount(tab);
     for (int i = 0; i < count; i++) {
+        bool wide = count == 3 && i == 2;
         int col = i % 2;
         int row = i / 2;
-        float left = layout.rightX + col * (layout.cardW + layout.cardGap);
+        float left = wide ? layout.rightX
+                          : layout.rightX + col * (layout.cardW + layout.cardGap);
+        float cardW = wide ? layout.rightW : layout.cardW;
         float top = layout.cardTop - row * (layout.cardH + layout.cardGap);
-        if (x >= left && x <= left + layout.cardW &&
+        if (x >= left && x <= left + cardW &&
             y >= top - layout.cardH && y <= top) {
             return 100 + tab * 10 + i;
         }
@@ -1008,6 +1014,24 @@ void GameHUD::drawStartMenu(float ui) {
         glEnd();
     };
 
+    auto vgrad = [&](float x, float y, float qw, float qh,
+                     float r0, float g0, float b0, float a0,
+                     float r1, float g1, float b1, float a1) {
+        const int bands = 12;
+        glBegin(GL_QUADS);
+        for (int i = 0; i < bands; i++) {
+            float t0 = static_cast<float>(i) / bands;
+            float t1 = static_cast<float>(i + 1) / bands;
+            float y0 = y + qh * t0;
+            float y1 = y + qh * t1;
+            glColor4f(r0, g0, b0, a0);
+            glVertex2f(x, y0); glVertex2f(x + qw, y0);
+            glColor4f(r1, g1, b1, a1);
+            glVertex2f(x + qw, y1); glVertex2f(x, y1);
+        }
+        glEnd();
+    };
+
     auto border = [&](float x, float y, float qw, float qh, float t,
                       float r, float g, float b, float a) {
         quad(x, y, qw, t, r, g, b, a);
@@ -1016,151 +1040,266 @@ void GameHUD::drawStartMenu(float ui) {
         quad(x + qw - t, y, t, qh, r, g, b, a);
     };
 
+    auto corner = [&](float x, float y, float qw, float qh, float len, float t,
+                      float r, float g, float b, float a) {
+        quad(x, y, len, t, r, g, b, a);
+        quad(x, y, t, len, r, g, b, a);
+        quad(x + qw - len, y, len, t, r, g, b, a);
+        quad(x + qw - t, y, t, len, r, g, b, a);
+        quad(x, y + qh - t, len, t, r, g, b, a);
+        quad(x, y + qh - len, t, len, r, g, b, a);
+        quad(x + qw - len, y + qh - t, len, t, r, g, b, a);
+        quad(x + qw - t, y + qh - len, t, len, r, g, b, a);
+    };
+
     auto disc = [&](float x, float y, float radius, float r, float g, float b, float a) {
         glColor4f(r, g, b, a);
         glBegin(GL_TRIANGLE_FAN);
         glVertex2f(x, y);
-        for (int i = 0; i <= 24; i++) {
-            float angle = static_cast<float>(i) / 24.0f * 2.0f * M_PI;
+        for (int i = 0; i <= 28; i++) {
+            float angle = static_cast<float>(i) / 28.0f * 2.0f * M_PI;
             glVertex2f(x + cosf(angle) * radius, y + sinf(angle) * radius);
         }
         glEnd();
     };
 
-    auto centeredText = [&](float y, const std::string& text, float pixel,
-                            float r, float g, float b, float a) {
-        float tw = measureText(text, pixel);
-        drawText(cx - tw * 0.5f, y, text, pixel, r, g, b, a);
+    auto ring = [&](float x, float y, float radius, float t,
+                    float r, float g, float b, float a) {
+        glColor4f(r, g, b, a);
+        glLineWidth(t);
+        glBegin(GL_LINE_LOOP);
+        for (int i = 0; i < 48; i++) {
+            float angle = static_cast<float>(i) / 48.0f * 2.0f * M_PI;
+            glVertex2f(x + cosf(angle) * radius, y + sinf(angle) * radius);
+        }
+        glEnd();
     };
 
-    const int shadeBands = 18;
-    glBegin(GL_QUADS);
-    for (int i = 0; i < shadeBands; i++) {
-        float t0 = static_cast<float>(i) / shadeBands;
-        float t1 = static_cast<float>(i + 1) / shadeBands;
-        float y0 = h * (1.0f - t1);
-        float y1 = h * (1.0f - t0);
-        float a0 = 0.64f + 0.16f * t0;
-        float a1 = 0.64f + 0.16f * t1;
-        glColor4f(0.012f, 0.018f, 0.020f, a0);
-        glVertex2f(0, y0); glVertex2f(w, y0);
-        glColor4f(0.035f, 0.032f, 0.028f, a1);
-        glVertex2f(w, y1); glVertex2f(0, y1);
-    }
-    glEnd();
+    auto chip = [&](float x, float y, const std::string& text, float pixel,
+                    float r, float g, float b) -> float {
+        float tw = measureText(text, pixel);
+        float hgt = 7.0f * pixel + 9.0f * ui;
+        quad(x, y, tw + 16.0f * ui, hgt, 0.055f, 0.065f, 0.058f, 0.88f);
+        border(x, y, tw + 16.0f * ui, hgt, 1.0f * ui, 0.55f, 0.53f, 0.44f, 0.22f);
+        drawText(x + 8.0f * ui, y + 4.5f * ui, text, pixel, r, g, b, 0.94f);
+        return tw + 16.0f * ui;
+    };
 
-    drawText(layout.leftX, h - 28.0f * ui, "CS3D // OPERATOR HUB", 1.3f * ui,
-             0.66f, 0.64f, 0.58f, 0.75f);
-    std::string fullscreen = "F11 FULLSCREEN";
-    float fsW = measureText(fullscreen, 1.3f * ui);
-    drawText(layout.rightX + layout.rightW - fsW, h - 28.0f * ui,
-             fullscreen, 1.3f * ui, 0.66f, 0.64f, 0.58f, 0.75f);
+    auto gunGlyph = [&](float x, float y, int kind) {
+        float s = 1.9f * ui;
+        float len = kind == 3 ? 96.0f : kind == 4 ? 58.0f : 76.0f;
+        float bw = kind == 2 ? 7.0f : 4.0f;
+        quad(x - 22.0f * s, y + 1.0f * s, 22.0f * s, 7.0f * s,
+             0.095f, 0.105f, 0.098f, 0.94f);
+        quad(x, y, len * s, 9.0f * s, 0.135f, 0.150f, 0.138f, 0.96f);
+        quad(x + len * s, y + 2.0f * s, (kind == 3 ? 38.0f : 22.0f) * s,
+             bw * s, 0.095f, 0.105f, 0.098f, 0.94f);
+        quad(x + 16.0f * s, y - 12.0f * s, 9.0f * s, 13.0f * s,
+             0.100f, 0.112f, 0.104f, 0.94f);
+        if (kind == 3) {
+            quad(x + 20.0f * s, y + 12.0f * s, 26.0f * s, 5.0f * s,
+                 0.100f, 0.112f, 0.104f, 0.94f);
+        }
+        quad(x, y + 10.0f * s, len * s, 1.6f * s,
+             accent.r, accent.g, accent.b, 0.55f);
+    };
 
-    drawText(layout.leftX, h - 58.0f * ui, "CS3D", 8.0f * ui,
-             0.96f, 0.94f, 0.88f, 0.98f);
-    drawText(layout.leftX, h - 82.0f * ui,
-             "BUILD YOUR OPERATOR  /  ENTER THE WORLD", 1.45f * ui,
-             0.72f, 0.70f, 0.62f, 0.88f);
+    auto reticle = [&](float x, float y, float size, const glm::vec3& c) {
+        glColor4f(c.r, c.g, c.b, 0.92f);
+        glLineWidth(1.6f * ui);
+        glBegin(GL_LINES);
+        glVertex2f(x - size, y); glVertex2f(x - size * 0.36f, y);
+        glVertex2f(x + size * 0.36f, y); glVertex2f(x + size, y);
+        glVertex2f(x, y - size); glVertex2f(x, y - size * 0.36f);
+        glVertex2f(x, y + size * 0.36f); glVertex2f(x, y + size);
+        glEnd();
+        disc(x, y, 1.6f * ui, c.r, c.g, c.b, 0.92f);
+    };
 
-    // === Character hero panel ===
-    quad(layout.leftX, layout.leftY, layout.leftW, layout.leftH,
-         0.025f, 0.032f, 0.030f, 0.88f);
-    border(layout.leftX, layout.leftY, layout.leftW, layout.leftH, 1.0f * ui,
-           0.76f, 0.72f, 0.60f, 0.24f);
-    drawText(layout.leftX + 20.0f * ui, layout.leftY + layout.leftH - 28.0f * ui,
-             "CHARACTER", 1.8f * ui,
-             focus == 0 ? accent.r : 0.86f,
-             focus == 0 ? accent.g : 0.84f,
-             focus == 0 ? accent.b : 0.76f, 0.96f);
-    drawText(layout.leftX + 20.0f * ui, layout.leftY + layout.leftH - 46.0f * ui,
-             "SELECT YOUR OPERATOR", 1.1f * ui, 0.62f, 0.60f, 0.54f, 0.78f);
+    // === Backdrop ===
+    quad(0, 0, w, h, 0.008f, 0.011f, 0.012f, 0.50f);
+    vgrad(0, 0, layout.leftX + layout.leftW + 34.0f * ui, h,
+          0.020f, 0.025f, 0.022f, 0.22f,
+          0.012f, 0.015f, 0.014f, 0.04f);
+    vgrad(layout.rightX - 24.0f * ui, 0,
+          w - (layout.rightX - 24.0f * ui), h,
+          0.008f, 0.010f, 0.010f, 0.08f,
+          0.004f, 0.006f, 0.006f, 0.42f);
 
-    float pcx = layout.leftX + layout.leftW * 0.5f;
-    float pcy = layout.leftY + layout.leftH * 0.57f;
-    float pr = 78.0f * ui;
-    disc(pcx, pcy, pr + 10.0f * ui, accent.r, accent.g, accent.b, 0.10f);
-    disc(pcx, pcy, pr, 0.018f, 0.024f, 0.022f, 0.98f);
-    quad(pcx - 82.0f * ui, pcy - 10.0f * ui, 164.0f * ui, 68.0f * ui,
-         accent.r * 0.18f, accent.g * 0.18f, accent.b * 0.18f, 0.96f);
-    quad(pcx - 56.0f * ui, pcy + 42.0f * ui, 112.0f * ui, 18.0f * ui,
-         accent.r * 0.36f, accent.g * 0.36f, accent.b * 0.36f, 0.95f);
-    disc(pcx, pcy + 36.0f * ui, pr * 0.58f, accent.r * 0.72f,
-         accent.g * 0.72f, accent.b * 0.72f, 0.98f);
-    disc(pcx, pcy + 34.0f * ui, pr * 0.46f, 0.075f, 0.085f, 0.080f, 0.98f);
-    quad(pcx - 31.0f * ui, pcy + 30.0f * ui, 62.0f * ui, 10.0f * ui,
-         0.01f, 0.018f, 0.016f, 0.96f);
-    quad(pcx - 7.0f * ui, pcy + 62.0f * ui, 14.0f * ui, 15.0f * ui,
+    // === Header ===
+    float headBase = h - 56.0f * ui;
+    float logoPixel = 5.0f * ui;
+    drawText(layout.leftX, headBase, "CS3D", logoPixel,
+             0.95f, 0.93f, 0.87f, 0.98f);
+    float logoW = measureText("CS3D", logoPixel);
+    quad(layout.leftX, headBase - 6.0f * ui, logoW, 2.0f * ui,
          accent.r, accent.g, accent.b, 0.90f);
-    border(pcx - 82.0f * ui, pcy - 28.0f * ui, 164.0f * ui, 122.0f * ui,
-           1.0f * ui, accent.r, accent.g, accent.b, 0.30f);
+    drawText(layout.leftX + logoW + 20.0f * ui, headBase + 10.0f * ui,
+             "TACTICAL OPERATOR HUB", 1.15f * ui,
+             0.62f, 0.60f, 0.54f, 0.86f);
 
-    float nameY = layout.leftY + layout.leftH * 0.29f;
-    float namePixel = 3.2f * ui;
+    std::string fullscreen = "F11 FULLSCREEN";
+    float fsW = measureText(fullscreen, 1.1f * ui);
+    drawText(layout.rightX + layout.rightW - fsW, headBase + 10.0f * ui,
+             fullscreen, 1.1f * ui, 0.58f, 0.56f, 0.50f, 0.72f);
+    quad(layout.leftX, h - 80.0f * ui, w - layout.leftX * 2.0f, 1.0f * ui,
+         0.62f, 0.60f, 0.52f, 0.18f);
+
+    // === Character column ===
+    float panelH = layout.leftTop - layout.leftBottom;
+    vgrad(layout.leftX, layout.leftBottom, layout.leftW, panelH,
+          0.017f, 0.022f, 0.020f, 0.90f,
+          0.037f, 0.043f, 0.037f, 0.90f);
+    border(layout.leftX, layout.leftBottom, layout.leftW, panelH, 1.0f * ui,
+           0.76f, 0.72f, 0.60f, 0.18f);
+    corner(layout.leftX, layout.leftBottom, layout.leftW, panelH, 18.0f * ui,
+           1.5f * ui, accent.r, accent.g, accent.b, 0.30f);
+    quad(layout.leftX, layout.leftBottom, 3.0f * ui, panelH,
+         accent.r, accent.g, accent.b, 0.55f);
+
+    drawText(layout.leftX + 22.0f * ui, layout.leftTop - 28.0f * ui,
+             "CHARACTER", 1.35f * ui,
+             focus == 0 ? accent.r : 0.82f,
+             focus == 0 ? accent.g : 0.80f,
+             focus == 0 ? accent.b : 0.72f, 0.96f);
+    std::string opIndex = "01 / OPERATOR";
+    float opIndexW = measureText(opIndex, 1.0f * ui);
+    drawText(layout.leftX + layout.leftW - 22.0f * ui - opIndexW,
+             layout.leftTop - 28.0f * ui, opIndex, 1.0f * ui,
+             0.52f, 0.50f, 0.44f, 0.72f);
+    quad(layout.leftX + 22.0f * ui, layout.leftTop - 38.0f * ui,
+         layout.leftW - 44.0f * ui, 1.0f * ui, 0.60f, 0.58f, 0.50f, 0.16f);
+
+    float statsY = layout.charY + layout.charH + 18.0f * ui;
+    float roleY = statsY + 24.0f * ui;
+    float nameY = roleY + 34.0f * ui;
+    float portraitBottom = nameY + 18.0f * ui;
+    float portraitTop = layout.leftTop - 60.0f * ui;
+    float pcy = (portraitBottom + portraitTop) * 0.5f;
+    float pr = std::min(layout.leftW * 0.22f,
+                        (portraitTop - portraitBottom) * 0.42f);
+    float pcx = layout.leftX + layout.leftW * 0.5f;
+
+    disc(pcx, pcy, pr + 18.0f * ui, accent.r, accent.g, accent.b, 0.055f);
+    disc(pcx, pcy, pr, 0.014f, 0.020f, 0.018f, 0.98f);
+    ring(pcx, pcy, pr, 1.4f * ui, accent.r, accent.g, accent.b, 0.28f);
+
+    glColor4f(0.10f, 0.12f, 0.11f, 0.95f);
+    glBegin(GL_QUADS);
+    glVertex2f(pcx - pr * 1.10f, pcy - pr * 0.58f);
+    glVertex2f(pcx + pr * 1.10f, pcy - pr * 0.58f);
+    glVertex2f(pcx + pr * 0.72f, pcy + pr * 0.26f);
+    glVertex2f(pcx - pr * 0.72f, pcy + pr * 0.26f);
+    glEnd();
+    quad(pcx - pr * 0.52f, pcy - pr * 0.40f, pr * 1.04f, pr * 0.68f,
+         accent.r * 0.16f, accent.g * 0.16f, accent.b * 0.16f, 0.96f);
+    quad(pcx - pr * 0.44f, pcy - pr * 0.34f, pr * 0.88f, pr * 0.30f,
+         0.05f, 0.062f, 0.056f, 0.95f);
+    quad(pcx - pr * 0.10f, pcy - pr * 0.34f, pr * 0.06f, pr * 0.62f,
+         accent.r, accent.g, accent.b, 0.24f);
+    disc(pcx, pcy + pr * 0.48f, pr * 0.40f, 0.19f, 0.165f, 0.135f, 0.98f);
+    quad(pcx - pr * 0.44f, pcy + pr * 0.56f, pr * 0.88f, pr * 0.17f,
+         accent.r * 0.80f, accent.g * 0.80f, accent.b * 0.80f, 0.95f);
+    quad(pcx - pr * 0.31f, pcy + pr * 0.44f, pr * 0.62f, pr * 0.10f,
+         0.015f, 0.024f, 0.022f, 0.98f);
+    quad(pcx - pr * 0.42f, pcy + pr * 0.34f, pr * 0.84f, pr * 0.045f,
+         0.06f, 0.075f, 0.068f, 0.95f);
+    corner(pcx - pr - 18.0f * ui, pcy - pr - 18.0f * ui,
+           (pr + 18.0f * ui) * 2.0f, (pr + 18.0f * ui) * 2.0f,
+           15.0f * ui, 1.5f * ui, accent.r, accent.g, accent.b, 0.36f);
+
+    float namePixel = 2.8f * ui;
+    float plateY = statsY - 10.0f * ui;
+    float plateH = (nameY + 24.0f * ui) - plateY;
+    quad(layout.leftX + 18.0f * ui, plateY,
+         layout.leftW - 36.0f * ui, plateH,
+         0.010f, 0.014f, 0.012f, 0.58f);
+    border(layout.leftX + 18.0f * ui, plateY,
+           layout.leftW - 36.0f * ui, plateH, 1.0f * ui,
+           accent.r, accent.g, accent.b, 0.18f);
     float nameW = measureText(op.name, namePixel);
     drawText(pcx - nameW * 0.5f, nameY, op.name, namePixel,
              0.96f, 0.94f, 0.88f, 0.98f);
-    float roleW = measureText(op.role, 1.35f * ui);
-    drawText(pcx - roleW * 0.5f, nameY - 22.0f * ui, op.role, 1.35f * ui,
-             0.72f, 0.70f, 0.62f, 0.85f);
-    char stats[48];
-    snprintf(stats, sizeof(stats), "%d HP   /   %d SPD", op.maxHealth, op.speedPercent);
-    float statW = measureText(stats, 1.25f * ui);
-    drawText(pcx - statW * 0.5f, nameY - 42.0f * ui, stats, 1.25f * ui,
-             0.72f, 0.76f, 0.70f, 0.86f);
+    float roleW = measureText(op.role, 1.15f * ui);
+    drawText(pcx - roleW * 0.5f, roleY, op.role, 1.15f * ui,
+             0.68f, 0.66f, 0.58f, 0.86f);
+
+    char hpText[24];
+    char spdText[24];
+    snprintf(hpText, sizeof(hpText), "HP %d", op.maxHealth);
+    snprintf(spdText, sizeof(spdText), "SPD %d", op.speedPercent);
+    float chipPixel = 0.82f * ui;
+    float hpW = measureText(hpText, chipPixel) + 16.0f * ui;
+    float spdW = measureText(spdText, chipPixel) + 16.0f * ui;
+    float chipsTotal = hpW + 8.0f * ui + spdW;
+    chip(pcx - chipsTotal * 0.5f, statsY, hpText, chipPixel,
+         accent.r, accent.g, accent.b);
+    chip(pcx - chipsTotal * 0.5f + hpW + 8.0f * ui, statsY, spdText, chipPixel,
+         0.86f, 0.84f, 0.76f);
 
     for (int i = 0; i < 3; i++) {
         const OperatorInfo& oi = _game->getOperatorInfo(i);
         float x = layout.charX + i * (layout.charW + layout.charGap);
         bool selected = _game->getSelectedOperatorIndex() == i;
         bool isHover = hover == 60 + i;
-        quad(x, layout.charY, layout.charW, layout.charH,
-             selected ? accent.r * 0.16f : 0.028f,
-             selected ? accent.g * 0.16f : 0.032f,
-             selected ? accent.b * 0.16f : 0.030f, 0.92f);
         if (selected) {
-            border(x, layout.charY, layout.charW, layout.charH, 1.8f * ui,
+            vgrad(x, layout.charY, layout.charW, layout.charH,
+                  accent.r * 0.35f, accent.g * 0.35f, accent.b * 0.35f, 0.95f,
+                  accent.r * 0.18f, accent.g * 0.18f, accent.b * 0.18f, 0.95f);
+            border(x, layout.charY, layout.charW, layout.charH, 1.6f * ui,
                    accent.r, accent.g, accent.b, 0.95f);
-        } else if (isHover || focus == 0) {
+            quad(x, layout.charY, 3.0f * ui, layout.charH,
+                 accent.r, accent.g, accent.b, 0.95f);
+        } else {
+            quad(x, layout.charY, layout.charW, layout.charH,
+                 0.030f, 0.036f, 0.032f, 0.90f);
             border(x, layout.charY, layout.charW, layout.charH, 1.0f * ui,
-                   accent.r, accent.g, accent.b, isHover ? 0.55f : 0.28f);
+                   accent.r, accent.g, accent.b, isHover ? 0.50f : 0.18f);
         }
-        float nw = measureText(oi.name, 1.1f * ui);
+        float nw = measureText(oi.name, 1.0f * ui);
         drawText(x + (layout.charW - nw) * 0.5f, layout.charY + 12.0f * ui,
-                 oi.name, 1.1f * ui,
+                 oi.name, 1.0f * ui,
                  selected ? accent.r : 0.84f,
                  selected ? accent.g : 0.82f,
-                 selected ? accent.b : 0.74f, 0.94f);
+                 selected ? accent.b : 0.74f, 0.96f);
+        float rw = measureText(oi.role, 0.76f * ui);
+        drawText(x + (layout.charW - rw) * 0.5f, layout.charY + 25.0f * ui,
+                 oi.role, 0.76f * ui,
+                 selected ? accent.r : 0.56f,
+                 selected ? accent.g : 0.54f,
+                 selected ? accent.b : 0.48f, 0.86f);
     }
 
-    // === Configuration panel ===
-    quad(layout.rightX, layout.rightY, layout.rightW, layout.rightH,
-         0.022f, 0.028f, 0.026f, 0.88f);
-    border(layout.rightX, layout.rightY, layout.rightW, layout.rightH, 1.0f * ui,
-           0.76f, 0.72f, 0.60f, 0.24f);
+    // === Configuration column ===
+    vgrad(layout.rightX, layout.leftBottom, layout.rightW, panelH,
+          0.017f, 0.021f, 0.019f, 0.90f,
+          0.033f, 0.038f, 0.033f, 0.90f);
+    border(layout.rightX, layout.leftBottom, layout.rightW, panelH, 1.0f * ui,
+           0.76f, 0.72f, 0.60f, 0.18f);
+    corner(layout.rightX, layout.leftBottom, layout.rightW, panelH, 18.0f * ui,
+           1.5f * ui, accent.r, accent.g, accent.b, 0.30f);
 
     const char* tabs[5] = {"WEAPONS", "OUTFIT", "PERIPHERALS", "SCENE", "DIFFICULTY"};
     for (int i = 0; i < 5; i++) {
         float x = layout.rightX + i * (layout.tabW + layout.tabGap);
         bool active = tab == i;
         bool isHover = hover == 70 + i;
-        quad(x, layout.tabY, layout.tabW, layout.tabH,
-             active ? accent.r * 0.20f : 0.030f,
-             active ? accent.g * 0.20f : 0.034f,
-             active ? accent.b * 0.20f : 0.032f, 0.90f);
+        float tw = measureText(tabs[i], 1.02f * ui);
+        drawText(x, layout.tabY + 10.0f * ui, tabs[i], 1.02f * ui,
+                 active ? accent.r : (isHover ? 0.86f : 0.64f),
+                 active ? accent.g : (isHover ? 0.84f : 0.62f),
+                 active ? accent.b : (isHover ? 0.76f : 0.54f),
+                 active ? 0.98f : 0.86f);
         if (active) {
-            border(x, layout.tabY, layout.tabW, layout.tabH, 1.5f * ui,
-                   accent.r, accent.g, accent.b, 0.95f);
+            quad(x, layout.tabY + 2.0f * ui, tw, 2.2f * ui,
+                 accent.r, accent.g, accent.b, 0.95f);
         } else if (isHover || focus == 1) {
-            border(x, layout.tabY, layout.tabW, layout.tabH, 1.0f * ui,
-                   accent.r, accent.g, accent.b, isHover ? 0.50f : 0.18f);
+            quad(x, layout.tabY + 2.0f * ui, tw, 1.0f * ui,
+                 accent.r, accent.g, accent.b, isHover ? 0.45f : 0.16f);
         }
-        float tw = measureText(tabs[i], 1.0f * ui);
-        drawText(x + (layout.tabW - tw) * 0.5f, layout.tabY + 11.0f * ui,
-                 tabs[i], 1.0f * ui,
-                 active ? accent.r : 0.78f,
-                 active ? accent.g : 0.76f,
-                 active ? accent.b : 0.70f, 0.94f);
     }
+    quad(layout.rightX, layout.tabY - 6.0f * ui, layout.rightW, 1.0f * ui,
+         0.60f, 0.58f, 0.50f, 0.16f);
 
     int optionCount = tab == 0 ? _game->getLoadoutCount() : 3;
     int selectedOption = tab == 0 ? _game->getSelectedLoadoutIndex()
@@ -1170,17 +1309,28 @@ void GameHUD::drawStartMenu(float ui) {
                                   : _game->getSelectedDifficultyIndex();
 
     for (int i = 0; i < optionCount; i++) {
+        bool wide = optionCount == 3 && i == 2;
         int col = i % 2;
         int row = i / 2;
-        float cardX = layout.rightX + col * (layout.cardW + layout.cardGap);
+        float cardX = wide ? layout.rightX
+                           : layout.rightX + col * (layout.cardW + layout.cardGap);
+        float cardW = wide ? layout.rightW : layout.cardW;
         float cardTop = layout.cardTop - row * (layout.cardH + layout.cardGap);
         float cardY = cardTop - layout.cardH;
         bool selected = selectedOption == i;
         bool isHover = hover == 100 + tab * 10 + i;
-        quad(cardX, cardY, layout.cardW, layout.cardH,
-             selected ? 0.075f : 0.026f,
-             selected ? 0.072f : 0.030f,
-             selected ? 0.060f : 0.028f, selected ? 0.94f : 0.84f);
+
+        quad(cardX + 3.0f * ui, cardY - 3.0f * ui, cardW, layout.cardH,
+             0.002f, 0.004f, 0.004f, 0.45f);
+        vgrad(cardX, cardY, cardW, layout.cardH,
+              0.026f, 0.031f, 0.028f, 0.92f,
+              selected ? 0.085f : 0.050f,
+              selected ? 0.080f : 0.054f,
+              selected ? 0.065f : 0.046f, 0.94f);
+        if (selected) {
+            quad(cardX, cardY, cardW, layout.cardH,
+                 accent.r, accent.g, accent.b, 0.055f);
+        }
 
         if (tab == 3) {
             const SceneInfo& scene = _game->getSceneInfo(i);
@@ -1191,133 +1341,194 @@ void GameHUD::drawStartMenu(float ui) {
                                         std::min(1.0f, t0 * 1.3f));
                 glm::vec3 c1 = glm::mix(scene.skyHorizon, scene.skyTop,
                                         std::min(1.0f, t1 * 1.3f));
-                quad(cardX, cardY + layout.cardH * t0, layout.cardW,
-                     layout.cardH * (t1 - t0), c0.r, c0.g, c0.b, 0.72f);
+                quad(cardX, cardY + layout.cardH * t0, cardW,
+                     layout.cardH * (t1 - t0), c0.r, c0.g, c0.b, 0.78f);
             }
-            float ox = cardX + layout.cardW * scene.orbX;
+            float ox = cardX + cardW * scene.orbX;
             float oy = cardY + layout.cardH * scene.orbY;
-            disc(ox, oy, 9.0f * ui, scene.orbColor.r, scene.orbColor.g,
-                 scene.orbColor.b, 0.68f);
-            quad(cardX, cardY, layout.cardW, layout.cardH * 0.52f,
-                 0.014f, 0.020f, 0.022f, 0.78f);
+            disc(ox, oy, 11.0f * ui, scene.orbColor.r, scene.orbColor.g,
+                 scene.orbColor.b, 0.70f);
+            quad(cardX, cardY, cardW, layout.cardH * 0.54f,
+                 0.010f, 0.014f, 0.016f, 0.70f);
+            quad(cardX, cardY + layout.cardH * 0.50f, cardW, 1.0f * ui,
+                 0.62f, 0.60f, 0.52f, 0.30f);
         }
 
         if (selected) {
-            border(cardX, cardY, layout.cardW, layout.cardH, 2.0f * ui,
-                   accent.r, accent.g, accent.b, 0.95f);
+            quad(cardX, cardTop - 3.0f * ui, cardW, 3.0f * ui,
+                 accent.r, accent.g, accent.b, 0.95f);
+            quad(cardX, cardY, 3.0f * ui, layout.cardH,
+                 accent.r, accent.g, accent.b, 0.75f);
+            border(cardX, cardY, cardW, layout.cardH, 2.0f * ui,
+                   accent.r, accent.g, accent.b, 0.92f);
+            corner(cardX, cardY, cardW, layout.cardH, 16.0f * ui,
+                   1.5f * ui, accent.r, accent.g, accent.b, 0.55f);
         } else if (isHover) {
-            border(cardX, cardY, layout.cardW, layout.cardH, 1.4f * ui,
-                   accent.r, accent.g, accent.b, 0.55f);
+            border(cardX, cardY, cardW, layout.cardH, 1.3f * ui,
+                   accent.r, accent.g, accent.b, 0.52f);
+            corner(cardX, cardY, cardW, layout.cardH, 16.0f * ui,
+                   1.3f * ui, accent.r, accent.g, accent.b, 0.32f);
         } else {
-            border(cardX, cardY, layout.cardW, layout.cardH, 1.0f * ui,
-                   0.76f, 0.72f, 0.60f, 0.16f);
+            border(cardX, cardY, cardW, layout.cardH, 1.0f * ui,
+                   0.76f, 0.72f, 0.60f, 0.14f);
         }
 
+        char num[4];
+        snprintf(num, sizeof(num), "%02d", i + 1);
+        drawText(cardX + 14.0f * ui, cardTop - 22.0f * ui, num, 0.95f * ui,
+                 accent.r, accent.g, accent.b, 0.80f);
+        if (selected) {
+            std::string active = "SELECTED";
+            float aw = measureText(active, 0.78f * ui);
+            drawText(cardX + cardW - 14.0f * ui - aw, cardTop - 22.0f * ui,
+                     active, 0.78f * ui, accent.r, accent.g, accent.b, 0.90f);
+        }
+        quad(cardX + 14.0f * ui, cardTop - 30.0f * ui, cardW - 28.0f * ui,
+             1.0f * ui, 0.60f, 0.58f, 0.50f, 0.16f);
+
+        float chipY = cardY + 16.0f * ui;
         if (tab == 0) {
             const LoadoutInfo& kit = _game->getLoadoutInfo(i);
-            drawText(cardX + 16.0f * ui, cardTop - 30.0f * ui, kit.name, 1.8f * ui,
-                     selected ? accent.r : 0.90f,
-                     selected ? accent.g : 0.88f,
-                     selected ? accent.b : 0.80f, 0.96f);
-            drawText(cardX + 16.0f * ui, cardTop - 50.0f * ui, kit.weapon, 1.45f * ui,
-                     0.92f, 0.90f, 0.83f, 0.90f);
-            drawText(cardX + 16.0f * ui, cardTop - 68.0f * ui, kit.role, 1.05f * ui,
-                     0.64f, 0.62f, 0.56f, 0.78f);
-            char spec[64];
-            snprintf(spec, sizeof(spec), "FRAG %d  FLASH %d  SMOKE %d  ARMOR %d",
-                     kit.grenades, kit.flashes, kit.smokes, kit.armor);
-            drawText(cardX + 16.0f * ui, cardY + 14.0f * ui, spec, 1.0f * ui,
-                     0.66f, 0.70f, 0.62f, 0.82f);
+            drawText(cardX + 14.0f * ui, cardTop - 52.0f * ui, kit.name,
+                     1.5f * ui, selected ? accent.r : 0.92f,
+                     selected ? accent.g : 0.90f,
+                     selected ? accent.b : 0.82f, 0.96f);
+            drawText(cardX + 14.0f * ui, cardTop - 70.0f * ui, kit.weapon,
+                     1.12f * ui, 0.90f, 0.88f, 0.80f, 0.92f);
+            drawText(cardX + 14.0f * ui, cardTop - 86.0f * ui, kit.role,
+                     0.86f * ui, 0.58f, 0.56f, 0.50f, 0.80f);
+            quad(cardX + 16.0f * ui, cardY + 90.0f * ui,
+                 cardW - 32.0f * ui, 46.0f * ui,
+                 accent.r, accent.g, accent.b, 0.035f);
+            gunGlyph(cardX + 30.0f * ui,
+                     cardY + layout.cardH * 0.44f, kit.primaryIndex);
+            char frag[16]; char flash[16]; char smoke[16]; char armor[16];
+            snprintf(frag, sizeof(frag), "FRAG %d", kit.grenades);
+            snprintf(flash, sizeof(flash), "FLASH %d", kit.flashes);
+            snprintf(smoke, sizeof(smoke), "SMOKE %d", kit.smokes);
+            snprintf(armor, sizeof(armor), "ARMOR %d", kit.armor);
+            float cp = 0.78f * ui;
+            float x0 = cardX + 14.0f * ui;
+            float w0 = chip(x0, chipY, frag, cp, 0.84f, 0.82f, 0.74f);
+            chip(x0 + w0 + 6.0f * ui, chipY, flash, cp, 0.84f, 0.82f, 0.74f);
+            chip(x0, chipY + 18.0f * ui, smoke, cp, 0.84f, 0.82f, 0.74f);
+            chip(x0 + w0 + 6.0f * ui, chipY + 18.0f * ui, armor, cp,
+                 0.84f, 0.82f, 0.74f);
         } else if (tab == 1) {
             const OutfitInfo& outfit = _game->getOutfitInfo(i);
-            drawText(cardX + 16.0f * ui, cardTop - 30.0f * ui, outfit.name, 1.8f * ui,
-                     selected ? accent.r : 0.90f,
-                     selected ? accent.g : 0.88f,
-                     selected ? accent.b : 0.80f, 0.96f);
-            drawText(cardX + 16.0f * ui, cardTop - 50.0f * ui, outfit.tagline, 1.0f * ui,
-                     0.68f, 0.66f, 0.59f, 0.82f);
-            float swx = cardX + layout.cardW - 92.0f * ui;
-            float swy = cardY + 22.0f * ui;
-            quad(swx, swy, 70.0f * ui, 74.0f * ui,
-                 outfit.accent.r * 0.30f, outfit.accent.g * 0.30f,
-                 outfit.accent.b * 0.30f, 0.95f);
-            quad(swx + 8.0f * ui, swy + 10.0f * ui, 54.0f * ui, 12.0f * ui,
-                 outfit.accent.r * 0.82f, outfit.accent.g * 0.82f,
-                 outfit.accent.b * 0.82f, 0.95f);
-            quad(swx + 8.0f * ui, swy + 30.0f * ui, 40.0f * ui, 9.0f * ui,
-                 outfit.accent.r * 0.55f, outfit.accent.g * 0.55f,
-                 outfit.accent.b * 0.55f, 0.90f);
-            drawText(cardX + 16.0f * ui, cardY + 16.0f * ui,
-                     "COSMETIC ACCENT", 0.95f * ui, 0.58f, 0.62f, 0.58f, 0.76f);
+            drawText(cardX + 14.0f * ui, cardTop - 52.0f * ui, outfit.name,
+                     1.5f * ui, selected ? accent.r : 0.92f,
+                     selected ? accent.g : 0.90f,
+                     selected ? accent.b : 0.82f, 0.96f);
+            drawText(cardX + 14.0f * ui, cardTop - 70.0f * ui, outfit.tagline,
+                     0.88f * ui, 0.60f, 0.58f, 0.51f, 0.84f);
+            float sx = cardX + cardW - 104.0f * ui;
+            float sy = cardY + 54.0f * ui;
+            float sh = layout.cardH - 120.0f * ui;
+            vgrad(sx, sy, 74.0f * ui, sh,
+                  outfit.accent.r * 0.85f, outfit.accent.g * 0.85f,
+                  outfit.accent.b * 0.85f, 0.96f,
+                  outfit.accent.r * 0.22f, outfit.accent.g * 0.22f,
+                  outfit.accent.b * 0.22f, 0.96f);
+            quad(sx + 8.0f * ui, sy + 10.0f * ui, 58.0f * ui, 10.0f * ui,
+                 0.92f, 0.90f, 0.84f, 0.16f);
+            chip(cardX + 14.0f * ui, chipY, "COSMETIC ACCENT", 0.78f * ui,
+                 0.84f, 0.82f, 0.74f);
         } else if (tab == 2) {
             const PeripheralInfo& p = _game->getPeripheralInfo(i);
-            drawText(cardX + 16.0f * ui, cardTop - 30.0f * ui, p.name, 1.7f * ui,
-                     selected ? accent.r : 0.90f,
-                     selected ? accent.g : 0.88f,
-                     selected ? accent.b : 0.80f, 0.96f);
-            drawText(cardX + 16.0f * ui, cardTop - 50.0f * ui, p.tagline, 1.0f * ui,
-                     0.68f, 0.66f, 0.59f, 0.82f);
+            drawText(cardX + 14.0f * ui, cardTop - 52.0f * ui, p.name,
+                     1.4f * ui, selected ? accent.r : 0.92f,
+                     selected ? accent.g : 0.90f,
+                     selected ? accent.b : 0.82f, 0.96f);
+            drawText(cardX + 14.0f * ui, cardTop - 70.0f * ui, p.tagline,
+                     0.88f * ui, 0.60f, 0.58f, 0.51f, 0.84f);
             char sens[32];
             snprintf(sens, sizeof(sens), "SENS %.2f", p.sensitivity);
-            drawText(cardX + 16.0f * ui, cardY + 30.0f * ui, sens, 1.2f * ui,
-                     0.78f, 0.82f, 0.72f, 0.86f);
-            drawText(cardX + 16.0f * ui, cardY + 16.0f * ui,
-                     "CROSSHAIR + MOUSE", 0.95f * ui, 0.58f, 0.62f, 0.58f, 0.76f);
-            float rx = cardX + layout.cardW - 62.0f * ui;
-            float ry = cardY + layout.cardH * 0.55f;
-            glColor4f(accent.r, accent.g, accent.b, 0.85f);
-            glLineWidth(1.5f * ui);
-            glBegin(GL_LINES);
-            glVertex2f(rx - 16.0f * ui, ry); glVertex2f(rx + 16.0f * ui, ry);
-            glVertex2f(rx, ry - 16.0f * ui); glVertex2f(rx, ry + 16.0f * ui);
-            glEnd();
+            chip(cardX + 14.0f * ui, chipY, sens, 0.78f * ui,
+                 0.84f, 0.82f, 0.74f);
+            chip(cardX + 14.0f * ui, chipY + 18.0f * ui, "MOUSE + RETICLE",
+                 0.74f * ui, 0.62f, 0.62f, 0.54f);
+            float rx = cardX + cardW - 96.0f * ui;
+            float ry = cardY + layout.cardH * 0.52f;
+            disc(rx, ry, 42.0f * ui, 0.020f, 0.028f, 0.024f, 0.96f);
+            ring(rx, ry, 42.0f * ui, 1.0f * ui, 0.62f, 0.60f, 0.52f, 0.20f);
+            reticle(rx, ry, 26.0f * ui, _game->getCrosshairColor());
         } else if (tab == 3) {
             const SceneInfo& scene = _game->getSceneInfo(i);
-            drawText(cardX + 16.0f * ui, cardTop - 28.0f * ui, scene.name, 1.7f * ui,
-                     0.96f, 0.94f, 0.88f, 0.96f);
-            drawText(cardX + 16.0f * ui, cardY + 18.0f * ui, scene.tagline, 1.0f * ui,
-                     0.82f, 0.80f, 0.72f, 0.90f);
+            drawText(cardX + 14.0f * ui, cardTop - 48.0f * ui, scene.name,
+                     1.45f * ui, 0.97f, 0.95f, 0.88f, 0.98f);
+            drawText(cardX + 14.0f * ui, cardY + 18.0f * ui, scene.tagline,
+                     0.82f * ui, 0.86f, 0.84f, 0.76f, 0.92f);
         } else {
             const DifficultyInfo& d = _game->getDifficultyInfo(i);
-            drawText(cardX + 16.0f * ui, cardTop - 30.0f * ui, d.name, 1.8f * ui,
-                     selected ? accent.r : 0.90f,
-                     selected ? accent.g : 0.88f,
-                     selected ? accent.b : 0.80f, 0.96f);
-            drawText(cardX + 16.0f * ui, cardTop - 50.0f * ui, d.tagline, 0.95f * ui,
-                     0.68f, 0.66f, 0.59f, 0.82f);
-            char dstat[48];
-            snprintf(dstat, sizeof(dstat), "%d ENEMIES  /  DMG %d%%",
-                     d.enemyCount, static_cast<int>(d.damageScale * 100.0f));
-            drawText(cardX + 16.0f * ui, cardY + 16.0f * ui, dstat, 1.0f * ui,
-                     0.68f, 0.72f, 0.64f, 0.82f);
-        }
-
-        if (selected) {
-            drawText(cardX + layout.cardW - 8.0f * ui, cardY + layout.cardH - 9.0f * ui,
-                     "SELECTED", 0.85f * ui, accent.r, accent.g, accent.b, 0.92f);
+            drawText(cardX + 14.0f * ui, cardTop - 52.0f * ui, d.name,
+                     1.5f * ui, selected ? accent.r : 0.92f,
+                     selected ? accent.g : 0.90f,
+                     selected ? accent.b : 0.82f, 0.96f);
+            drawText(cardX + 14.0f * ui, cardTop - 70.0f * ui, d.tagline,
+                     0.88f * ui, 0.60f, 0.58f, 0.51f, 0.84f);
+            char hostiles[32];
+            char dmg[32];
+            snprintf(hostiles, sizeof(hostiles), "%d HOSTILES", d.enemyCount);
+            snprintf(dmg, sizeof(dmg), "DMG %d%%",
+                     static_cast<int>(d.damageScale * 100.0f));
+            chip(cardX + 14.0f * ui, chipY, hostiles, 0.78f * ui,
+                 0.84f, 0.82f, 0.74f);
+            chip(cardX + 14.0f * ui, chipY + 18.0f * ui, dmg, 0.78f * ui,
+                 0.84f, 0.82f, 0.74f);
+            float bx = cardX + cardW - 120.0f * ui;
+            float by = cardY + layout.cardH * 0.42f;
+            for (int b = 0; b < 8; b++) {
+                float ratio = static_cast<float>(b + 1) / 8.0f;
+                bool lit = ratio <= d.damageScale / 1.5f;
+                quad(bx + b * 13.0f * ui, by, 9.0f * ui, 8.0f * ui,
+                     lit ? accent.r : 0.12f, lit ? accent.g : 0.13f,
+                     lit ? accent.b : 0.12f, lit ? 0.88f : 0.45f);
+            }
         }
     }
 
+    // === Enter world ===
     bool enterActive = focus == 2 || hover == 30;
-    quad(layout.enterX, layout.enterY, layout.enterW, layout.enterH,
-         enterActive ? accent.r * 0.84f : 0.040f,
-         enterActive ? accent.g * 0.84f : 0.045f,
-         enterActive ? accent.b * 0.84f : 0.040f, 0.95f);
-    border(layout.enterX, layout.enterY, layout.enterW, layout.enterH, 1.8f * ui,
-           accent.r, accent.g, accent.b, enterActive ? 0.98f : 0.44f);
-    std::string enter = "ENTER WORLD";
-    float enterPixel = 2.8f * ui;
-    float enterW = measureText(enter, enterPixel);
-    drawText(cx - enterW * 0.5f, layout.enterY + 18.0f * ui, enter, enterPixel,
-             enterActive ? 0.035f : 0.92f,
-             enterActive ? 0.035f : 0.90f,
-             enterActive ? 0.030f : 0.84f, 0.98f);
+    quad(layout.enterX + 3.0f * ui, layout.enterY - 3.0f * ui,
+         layout.enterW, layout.enterH, 0.002f, 0.004f, 0.004f, 0.45f);
+    vgrad(layout.enterX, layout.enterY, layout.enterW, layout.enterH,
+          enterActive ? accent.r * 0.32f : 0.020f,
+          enterActive ? accent.g * 0.32f : 0.024f,
+          enterActive ? accent.b * 0.32f : 0.022f, 0.96f,
+          enterActive ? accent.r * 0.92f : 0.045f,
+          enterActive ? accent.g * 0.92f : 0.050f,
+          enterActive ? accent.b * 0.92f : 0.045f, 0.96f);
+    border(layout.enterX, layout.enterY, layout.enterW, layout.enterH,
+           2.0f * ui, accent.r, accent.g, accent.b, enterActive ? 0.98f : 0.44f);
+    corner(layout.enterX, layout.enterY, layout.enterW, layout.enterH,
+           16.0f * ui, 1.5f * ui, accent.r, accent.g, accent.b,
+           enterActive ? 0.90f : 0.30f);
 
-    std::string helper = "TAB SWITCH CATEGORY   /   ARROWS CHANGE   /   ENTER WORLD   /   ESC QUIT";
-    float helperPixel = 1.05f * ui;
+    std::string enter = "ENTER WORLD";
+    float enterPixel = 2.5f * ui;
+    float enterW = measureText(enter, enterPixel);
+    drawText(cx - enterW * 0.5f, layout.enterY + 16.0f * ui, enter, enterPixel,
+             enterActive ? 0.030f : 0.92f,
+             enterActive ? 0.032f : 0.90f,
+             enterActive ? 0.024f : 0.84f, 0.98f);
+    if (layout.enterW > 330.0f * ui) {
+        std::string hint = "PRESS ENTER";
+        float hp = 0.82f * ui;
+        float hw = measureText(hint, hp);
+        drawText(layout.enterX + layout.enterW - hw - 16.0f * ui,
+                 layout.enterY + 19.0f * ui, hint, hp,
+                 enterActive ? 0.06f : 0.58f,
+                 enterActive ? 0.06f : 0.56f,
+                 enterActive ? 0.05f : 0.50f,
+                 enterActive ? 0.85f : 0.72f);
+    }
+
+    std::string helper = "TAB CATEGORY   /   ARROWS CHANGE   /   ENTER DEPLOY   /   ESC QUIT";
+    float helperPixel = 0.95f * ui;
     float helperW = measureText(helper, helperPixel);
     drawText(cx - helperW * 0.5f, 5.0f * ui, helper, helperPixel,
-             0.62f, 0.60f, 0.54f, 0.72f);
+             0.58f, 0.56f, 0.50f, 0.68f);
 }
 
 int GameHUD::hitTestBuyMenu(float x, float y) const {
